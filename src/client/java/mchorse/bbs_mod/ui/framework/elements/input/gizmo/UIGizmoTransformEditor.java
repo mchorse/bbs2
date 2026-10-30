@@ -469,7 +469,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
         if (this.session.editing)
         {
-            this.restore(true);
+            this.restoreEditStart();
         }
 
         return context;
@@ -478,7 +478,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     private void finishEdit(UIContext context, Runnable anchor)
     {
         this.prepareEditStart();
-        this.session.cache.copy(this.transform);
+        this.captureEditStart();
         Gizmo.INSTANCE.trackTransform(this);
 
         anchor.run();
@@ -718,7 +718,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             return;
         }
 
-        this.restore(true);
+        this.restoreEditStart();
 
         if (this.session.useRayDrag())
         {
@@ -816,11 +816,21 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return this.transform.translate;
     }
 
-    private void restore(boolean fully)
+    /**
+     * Snapshot the state an edit starts from: the restore point of rejecting the edit and of
+     * switching its mode, axis or numeric input mid-edit.
+     */
+    protected void captureEditStart()
     {
-        if (this.session.mode == 0 || fully) this.setT(null, this.session.cache.translate.x, this.session.cache.translate.y, this.session.cache.translate.z);
-        if (this.session.mode == 1 || fully) this.setS(null, this.session.cache.scale.x, this.session.cache.scale.y, this.session.cache.scale.z);
-        if (this.session.mode == 2 || fully) this.setR(null, MathUtils.toDeg(this.session.cache.rotate.x), MathUtils.toDeg(this.session.cache.rotate.y), MathUtils.toDeg(this.session.cache.rotate.z));
+        this.session.cache.copy(this.transform);
+    }
+
+    /** Put the state {@link #captureEditStart()} saved back. */
+    protected void restoreEditStart()
+    {
+        this.setT(null, this.session.cache.translate.x, this.session.cache.translate.y, this.session.cache.translate.z);
+        this.setS(null, this.session.cache.scale.x, this.session.cache.scale.y, this.session.cache.scale.z);
+        this.setR(null, MathUtils.toDeg(this.session.cache.rotate.x), MathUtils.toDeg(this.session.cache.rotate.y), MathUtils.toDeg(this.session.cache.rotate.z));
     }
 
     private void disable()
@@ -858,7 +868,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             return;
         }
 
-        this.restore(true);
+        this.restoreEditStart();
         this.setTransform(this.transform);
 
         if (this.editEndCallback != null)
@@ -932,7 +942,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     private void stopNumericInput(UIContext context)
     {
         this.numeric.clear();
-        this.restore(true);
+        this.restoreEditStart();
 
         this.session.lastX = context.mouseX;
         this.session.lastY = context.mouseY;
@@ -1267,7 +1277,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
             if (this.numeric.isActive())
             {
-                this.restore(true);
+                this.restoreEditStart();
             }
 
             if (this.session.useRayDrag())

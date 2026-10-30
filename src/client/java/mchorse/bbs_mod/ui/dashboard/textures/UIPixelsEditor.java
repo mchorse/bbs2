@@ -693,7 +693,7 @@ public class UIPixelsEditor extends UICanvasEditor
         this.wasChanged();
         this.layersChangedCallback.run();
 
-        if (undo instanceof LayerStateUndo || (undo instanceof CompoundUndo<Document> compound && compound.has(LayerStateUndo.class)))
+        if (undo instanceof LayerStateUndo || (undo instanceof CompoundUndo && ((CompoundUndo<Document>) undo).has(LayerStateUndo.class)))
         {
             this.paletteWasChanged();
         }
