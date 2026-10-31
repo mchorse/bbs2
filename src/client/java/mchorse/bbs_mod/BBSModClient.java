@@ -570,7 +570,7 @@ public class BBSModClient
         {
             float d = BBSSettings.chromaSkyBillboard.get();
 
-            if (d > 0)
+            if (d > 0 && !BBSRendering.isShadowPass())
             {
                 MatrixStack stack = context.matrixStack();
                 Integer fromCurve = BBSRendering.getChromaSkyColorArgb();
