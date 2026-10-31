@@ -512,7 +512,7 @@ public class BBSModClient implements ClientModInitializer
             {
                 float d = BBSSettings.chromaSkyBillboard.get();
 
-                if (d > 0)
+                if (d > 0 && !BBSRendering.isIrisShadowPass())
                 {
                     MatrixStack stack = context.matrixStack();
                     Integer fromCurve = BBSRendering.getChromaSkyColorArgb();
