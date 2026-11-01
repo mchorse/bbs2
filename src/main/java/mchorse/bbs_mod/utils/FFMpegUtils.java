@@ -24,6 +24,11 @@ public class FFMpegUtils
     private static final Set<String> SKIP_DIRS = CollectionUtils.immutableSet("Windows", "Program Files", "Program Files (x86)", "$Recycle.Bin", "System Volume Information", "AppData");
 
     /**
+     * Throws a process' output away (ProcessBuilder.Redirect.DISCARD is Java 9+)
+     */
+    public static final ProcessBuilder.Redirect DISCARD = ProcessBuilder.Redirect.to(new File(System.getProperty("os.name").startsWith("Windows") ? "NUL" : "/dev/null"));
+
+    /**
      * People usually are not bright enough, even though everything is stated
      * in the tutorial, they still manage to specify either wrong path to ffmpeg, or
      * they specify the path to the folder...

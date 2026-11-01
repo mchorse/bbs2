@@ -38,6 +38,7 @@ import mchorse.bbs_mod.camera.clips.ClipFactoryData;
 import mchorse.bbs_mod.camera.clips.misc.AudioClientClip;
 import mchorse.bbs_mod.camera.clips.misc.CurveClientClip;
 import mchorse.bbs_mod.camera.clips.misc.TrackerClientClip;
+import mchorse.bbs_mod.camera.clips.misc.VideoClientClip;
 import mchorse.bbs_mod.camera.controller.CameraController;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.CoreShaderOpacity;
@@ -105,6 +106,7 @@ import mchorse.bbs_mod.graphics.vertex.VertexFormats;
 import mchorse.bbs_mod.graphics.window.GameWindow;
 import mchorse.bbs_mod.graphics.window.WindowsFileDrop;
 import mchorse.bbs_mod.graphics.MatrixStack;
+import mchorse.bbs_mod.video.VideoManager;
 import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.text.ITextComponent;
@@ -122,6 +124,7 @@ public class BBSModClient
     private static TextureManager textures;
     private static FramebufferManager framebuffers;
     private static SoundManager sounds;
+    private static VideoManager videos;
     private static L10n l10n;
 
     private static ModelManager models;
@@ -207,6 +210,11 @@ public class BBSModClient
     public static VideoRecorder getVideoRecorder()
     {
         return videoRecorder;
+    }
+
+    public static VideoManager getVideos()
+    {
+        return videos;
     }
 
     public static EntitySelectors getSelectors()
@@ -405,6 +413,7 @@ public class BBSModClient
         textures = new TextureManager(provider);
         framebuffers = new FramebufferManager();
         sounds = new SoundManager(provider);
+        videos = new VideoManager();
         l10n = new L10n();
         l10n.register((lang) -> Collections.singletonList(Link.assets("strings/" + lang + ".json")));
         l10n.reload();
@@ -488,7 +497,8 @@ public class BBSModClient
         BBSMod.getFactoryCameraClips()
             .register(Link.bbs("audio"), AudioClientClip.class, new ClipFactoryData(Icons.SOUND, 0xffc825))
             .register(Link.bbs("tracker"), TrackerClientClip.class, new ClipFactoryData(Icons.USER, 0x4cedfc))
-            .register(Link.bbs("curve"), CurveClientClip.class, new ClipFactoryData(Icons.ARC, 0xff1493));
+            .register(Link.bbs("curve"), CurveClientClip.class, new ClipFactoryData(Icons.ARC, 0xff1493))
+            .register(Link.bbs("video"), VideoClientClip.class, new ClipFactoryData(Icons.VIDEO_CAMERA, 0xff1493));
 
         /* Keybinds */
         keyDashboard = this.createKey("dashboard", Input.KEY_0);
@@ -531,6 +541,7 @@ public class BBSModClient
         {
             reloadLanguage(getLanguageKey());
             sounds.deleteSounds();
+            videos.delete();
             CoreShaderOpacity.requestReload();
             structures.invalidateMeshes();
         });
@@ -630,12 +641,14 @@ public class BBSModClient
         cameraController.reset();
         WorldCamera.reset();
         structures.delete();
+        videos.delete();
 
     }
 
     private void startTick(Minecraft client)
     {
         CoreShaderOpacity.reloadIfRequested(client);
+        videos.update();
         BBSRendering.startTick();
 
     }

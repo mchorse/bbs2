@@ -4,6 +4,7 @@ import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.audio.SoundBuffer;
 import mchorse.bbs_mod.camera.clips.misc.AudioClip;
+import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
@@ -21,7 +22,7 @@ import mchorse.bbs_mod.utils.clips.Clips;
 
 import java.io.File;
 
-public class UIAudioClip extends UIClip<AudioClip>
+public class UIAudioClip <T extends AudioClip> extends UIClip<T>
 {
     public UIButton pickAudio;
     public UIIcon openFolder;
@@ -29,7 +30,7 @@ public class UIAudioClip extends UIClip<AudioClip>
     public UITrackpad offset;
     public UITrackpad volume;
 
-    public UIAudioClip(AudioClip clip, IUIClipsDelegate editor)
+    public UIAudioClip(T clip, IUIClipsDelegate editor)
     {
         super(clip, editor);
     }
@@ -80,14 +81,29 @@ public class UIAudioClip extends UIClip<AudioClip>
     {
         super.registerPanels();
 
-        this.panels.add(this.section(UIKeys.C_CLIP.get("bbs:audio"),
-            UI.row(this.pickAudio, this.extendDuration, this.openFolder),
+        this.panels.add(this.section(this.getMediaTitle(),
+            UI.row(this.pickAudio, this.extendDuration.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT), this.openFolder.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT)),
             UI.label(UIKeys.CAMERA_PANELS_AUDIO_OFFSET).marginTop(UIConstants.SECTION_GAP), this.offset,
             UI.label(UIKeys.CAMERA_PANELS_AUDIO_VOLUME).marginTop(UIConstants.SECTION_GAP), this.volume
         ));
     }
 
-    private void setAudio(Link link)
+    /**
+     * Length of the media file in seconds (0 when it can't be read).
+     */
+    protected double getMediaDuration(Link link)
+    {
+        SoundBuffer buffer = BBSModClient.getSounds().get(link, true);
+
+        return buffer == null ? 0D : buffer.getDuration();
+    }
+
+    protected IKey getMediaTitle()
+    {
+        return UIKeys.C_CLIP.get("bbs:audio");
+    }
+
+    protected void setAudio(Link link)
     {
         this.clip.audio.set(link);
         this.resizeToAudio(true);
@@ -99,11 +115,11 @@ public class UIAudioClip extends UIClip<AudioClip>
 
         if (link != null)
         {
-            SoundBuffer buffer = BBSModClient.getSounds().get(link, true);
+            double mediaDuration = this.getMediaDuration(link);
 
-            if (buffer != null)
+            if (mediaDuration > 0D)
             {
-                int duration = (int) ((buffer.getDuration() * 20) - this.clip.offset.get());
+                int duration = (int) ((mediaDuration * 20) - this.clip.offset.get());
 
                 if (avoidOverlap && this.clip.getParent() instanceof Clips clips)
                 {
