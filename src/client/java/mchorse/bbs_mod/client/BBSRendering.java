@@ -402,6 +402,7 @@ public class BBSRendering
         MinecraftClient mc = MinecraftClient.getInstance();
         updateChunkCulling(mc);
 
+        BBSModClient.getVideos().startFrame();
         BBSModClient.getFilms().startRenderFrame(mc.getRenderTickCounter().getTickDelta(false));
 
         UIBaseMenu menu = UIScreen.getCurrentMenu();

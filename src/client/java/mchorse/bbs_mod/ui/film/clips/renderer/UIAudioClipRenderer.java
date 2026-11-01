@@ -17,23 +17,20 @@ public class UIAudioClipRenderer extends UIClipRenderer<AudioClip>
     protected void renderBackground(UIContext context, int color, AudioClip clip, Area area, boolean selected, boolean current)
     {
         Link link = clip.audio.get();
+        SoundBuffer player = link == null ? null : BBSModClient.getSounds().get(link, true);
 
-        if (link != null)
-        {
-            SoundBuffer player = BBSModClient.getSounds().get(link, true);
-
-            if (player != null)
-            {
-                int offset = clip.offset.get();
-
-                context.batcher.box(area.x, area.y, area.ex(), area.ey(), Colors.mulRGB(color, 0.6F));
-                player.getWaveform().render(context.batcher, Colors.WHITE, area.x, area.y, area.w, area.h, TimeUtils.toSeconds(offset), TimeUtils.toSeconds(offset + clip.duration.get()));
-            }
-        }
-        else
+        /* No sound to show (also a video without an audio track) */
+        if (player == null || player.getWaveform() == null)
         {
             super.renderBackground(context, color, clip, area, selected, current);
+
+            return;
         }
+
+        int offset = clip.offset.get();
+
+        context.batcher.box(area.x, area.y, area.ex(), area.ey(), Colors.mulRGB(color, 0.6F));
+        player.getWaveform().render(context.batcher, Colors.WHITE, area.x, area.y, area.w, area.h, TimeUtils.toSeconds(offset), TimeUtils.toSeconds(offset + clip.duration.get()));
     }
 
     @Override
