@@ -8,6 +8,7 @@ import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.misc.Image;
 import mchorse.bbs_mod.camera.clips.misc.Overlay;
 import mchorse.bbs_mod.camera.clips.misc.Subtitle;
+import mchorse.bbs_mod.camera.clips.misc.Video;
 import mchorse.bbs_mod.camera.data.Placement;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.graphics.Framebuffer;
@@ -21,6 +22,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.video.VideoPlayer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.GlUniform;
 import net.minecraft.client.gl.ShaderProgram;
@@ -80,9 +82,17 @@ public class UIClipDataRenderer
 
         for (Overlay overlay : overlays)
         {
-            if (overlay instanceof Image image)
+            if (overlay instanceof Video video)
             {
-                renderImage(stack, batcher, image, width, height);
+                VideoPlayer player = video.video == null ? null : BBSModClient.getVideos().getPlayer(video, video.video);
+
+                renderImage(stack, batcher, video, player == null ? null : player.getFrame(video.seconds), width, height);
+            }
+            else if (overlay instanceof Image image)
+            {
+                Texture texture = image.texture == null ? null : BBSModClient.getTextures().getTexture(image.texture);
+
+                renderImage(stack, batcher, image, texture == BBSModClient.getTextures().getError() ? null : texture, width, height);
             }
             else if (overlay instanceof Subtitle subtitle)
             {
@@ -108,23 +118,16 @@ public class UIClipDataRenderer
         MatrixStackUtils.restoreMatrices();
     }
 
-    private static void renderImage(MatrixStack stack, Batcher2D batcher, Image image, float width, float height)
+    private static void renderImage(MatrixStack stack, Batcher2D batcher, Image image, Texture texture, float width, float height)
     {
         image.box.unitWidth = 0F;
 
-        if (image.texture == null || Colors.getA(image.color) <= 0F)
+        if (texture == null || Colors.getA(image.color) <= 0F)
         {
             return;
         }
 
         RenderSystem.setProjectionMatrix(new Matrix4f().ortho(0, width, height, 0, -10000F, 10000F), VertexSorter.BY_Z);
-
-        Texture texture = BBSModClient.getTextures().getTexture(image.texture);
-
-        if (texture == BBSModClient.getTextures().getError())
-        {
-            return;
-        }
 
         Placement placement = image.placement;
         float w = image.fullscreen ? width : texture.width * placement.scaleX;
