@@ -14,5 +14,6 @@ public class ResourceReloadLoggerMixin
     public void onOnFinishedLoading(CallbackInfo info)
     {
         BBSModClient.getSounds().deleteSounds();
+        BBSModClient.getVideos().delete();
     }
 }

@@ -124,6 +124,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
                 {
                     BBSModClient.getTextures().delete();
                     BBSModClient.getSounds().deleteSounds();
+                    BBSModClient.getVideos().delete();
                     BBSModClient.getModels().reload();
                     BBSModClient.getStructures().delete();
                 });

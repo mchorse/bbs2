@@ -42,6 +42,14 @@ public class SoundManager implements IWatchDogListener
             Wave wave = AudioReader.read(this.provider, link);
             Waveform waveform = null;
 
+            /* Not a sound file, or a video without an audio track */
+            if (wave == null)
+            {
+                this.buffers.put(link, null);
+
+                return null;
+            }
+
             if (includeWaveform)
             {
                 if (wave.getBytesPerSample() > 2)
@@ -276,7 +284,7 @@ public class SoundManager implements IWatchDogListener
 
         String pathLower = link.path.toLowerCase();
 
-        if (!(pathLower.endsWith(".ogg") || pathLower.endsWith(".wav")))
+        if (!(pathLower.endsWith(".ogg") || pathLower.endsWith(".wav") || AudioReader.isVideo(pathLower)))
         {
             return;
         }

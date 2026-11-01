@@ -15,6 +15,7 @@ import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.misc.Image;
 import mchorse.bbs_mod.camera.clips.misc.Overlay;
 import mchorse.bbs_mod.camera.clips.misc.Subtitle;
+import mchorse.bbs_mod.camera.clips.misc.Video;
 import mchorse.bbs_mod.camera.data.Placement;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.graphics.BBSRenderCommand;
@@ -26,6 +27,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.video.VideoPlayer;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.network.chat.Component;
@@ -50,9 +52,17 @@ public class UIClipDataRenderer
 
             for (Overlay overlay : Overlay.get(context))
             {
-                if (overlay instanceof Image image)
+                if (overlay instanceof Video video)
                 {
-                    renderImage(image, width, height);
+                    VideoPlayer player = video.video == null ? null : BBSModClient.getVideos().getPlayer(video, video.video);
+
+                    renderImage(video, player == null ? null : player.getFrame(video.seconds), width, height);
+                }
+                else if (overlay instanceof Image image)
+                {
+                    Texture texture = image.texture == null ? null : BBSModClient.getTextures().getTexture(image.texture);
+
+                    renderImage(image, texture == BBSModClient.getTextures().getError() ? null : texture, width, height);
                 }
                 else if (overlay instanceof Subtitle subtitle)
                 {
@@ -87,18 +97,11 @@ public class UIClipDataRenderer
         render.draw(builder, BBSShaders.getTexture());
     }
 
-    private static void renderImage(Image image, float width, float height)
+    private static void renderImage(Image image, Texture texture, float width, float height)
     {
         image.box.unitWidth = 0F;
 
-        if (image.texture == null || Colors.getA(image.color) <= 0F)
-        {
-            return;
-        }
-
-        Texture texture = BBSModClient.getTextures().getTexture(image.texture);
-
-        if (texture == BBSModClient.getTextures().getError())
+        if (texture == null || Colors.getA(image.color) <= 0F)
         {
             return;
         }
