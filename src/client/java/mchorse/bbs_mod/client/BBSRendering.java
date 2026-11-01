@@ -398,6 +398,7 @@ public class BBSRendering
 
         updateChunkCulling(mc);
 
+        BBSModClient.getVideos().startFrame();
         BBSModClient.getFilms().startRenderFrame(mc.getTickDelta());
 
         UIBaseMenu menu = UIScreen.getCurrentMenu();

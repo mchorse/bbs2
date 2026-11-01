@@ -66,6 +66,29 @@ public class AudioClientClip extends AudioClip
         }
     }
 
+    /**
+     * Ask for the link's sound to be at given playback position. Outside of the clip
+     * it pauses, unless another clip of the same sound plays it.
+     */
+    public static void scheduleSound(ClipContext context, Link link, boolean inside, float seconds, float gain)
+    {
+        if (BBSModClient.getSounds().playUnique(link) == null)
+        {
+            return;
+        }
+
+        Map<Link, Playback> playback = getPlayback(context);
+
+        if (!inside)
+        {
+            playback.putIfAbsent(link, new Playback(-1F, gain));
+        }
+        else
+        {
+            playback.put(link, new Playback(seconds, gain));
+        }
+    }
+
     public AudioClientClip()
     {
         super();
@@ -95,25 +118,10 @@ public class AudioClientClip extends AudioClip
 
         if (link != null)
         {
-            SoundPlayer player = BBSModClient.getSounds().playUnique(link);
-
-            if (player == null)
-            {
-                return;
-            }
-
             float tickTime = (context.relativeTick + context.transition) / 20F;
-            Map<Link, Playback> playback = getPlayback(context);
-            float gain = this.volume.get();
+            boolean inside = context.relativeTick < this.duration.get() && tickTime >= 0;
 
-            if (context.relativeTick >= this.duration.get() || tickTime < 0)
-            {
-                playback.putIfAbsent(link, new Playback(-1F, gain));
-            }
-            else
-            {
-                playback.put(link, new Playback(TimeUtils.toSeconds(this.offset.get()) + tickTime, gain));
-            }
+            scheduleSound(context, link, inside, TimeUtils.toSeconds(this.offset.get()) + tickTime, this.volume.get());
         }
     }
 
