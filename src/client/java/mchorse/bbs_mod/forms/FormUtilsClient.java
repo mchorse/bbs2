@@ -39,8 +39,10 @@ import net.minecraft.client.MinecraftClient;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Stack;
 
 public class FormUtilsClient
@@ -48,6 +50,7 @@ public class FormUtilsClient
     private static Map<Class, IFormRendererFactory> map = new HashMap<>();
     private static CustomVertexConsumerProvider customVertexConsumerProvider;
     private static Stack<Form> currentForm = new Stack<>();
+    private static Set<String> reportedErrors = new HashSet<>();
 
     static
     {
@@ -166,7 +169,14 @@ public class FormUtilsClient
                 renderer.render(context);
             }
             catch (Exception e)
-            {}
+            {
+                /* Renders run every frame, so report each distinct failure only once. */
+                if (reportedErrors.add(renderer.getClass().getName() + ": " + e))
+                {
+                    System.err.println("Failed to render form " + form.getFormId() + ":");
+                    e.printStackTrace();
+                }
+            }
 
             currentForm.pop();
         }
