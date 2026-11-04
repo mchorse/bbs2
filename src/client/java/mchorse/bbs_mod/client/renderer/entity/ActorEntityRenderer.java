@@ -62,7 +62,7 @@ public class ActorEntityRenderer extends EntityRenderer<ActorEntity, ActorEntity
         if (!entity.isInvisible() && !nameTag.isEmpty())
         {
             state.nameTag = Component.literal(StringUtils.processColoredText(nameTag));
-            state.nameTagAttachment = new Vec3(0D, entity.getBbHeight() + 0.5D, 0D);
+            state.nameTagAttachment = new Vec3(0D, entity.getEntity().getPickingHitbox().h, 0D);
         }
     }
 

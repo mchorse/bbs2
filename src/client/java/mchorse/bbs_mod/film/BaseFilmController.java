@@ -660,7 +660,7 @@ public abstract class BaseFilmController
     public static void renderNameTag(IEntity entity, Component text, PoseStack matrices, int light)
     {
         boolean seeThrough = !entity.isSneaking();
-        Vec3 position = new Vec3(0D, entity.getPickingHitbox().h + 0.5D, 0D);
+        Vec3 position = new Vec3(0D, entity.getPickingHitbox().h, 0D);
         CameraRenderState camera = new CameraRenderState();
         Component label = text.copy();
 
