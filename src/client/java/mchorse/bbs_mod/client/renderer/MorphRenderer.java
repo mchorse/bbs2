@@ -35,7 +35,18 @@ public class MorphRenderer
         /* The separate camera entity bypasses vanilla's first-person player culling. */
         return entity != null && entity == client.player
             && FormUtilsClient.getCurrentForm() == null
-            && (hidePlayer || (WorldCamera.isControlled() && client.gameSettings.thirdPersonView == 0));
+            && (hidePlayer || isDashboardHidingPlayer() || (WorldCamera.isControlled() && client.gameSettings.thirdPersonView == 0));
+    }
+
+    /**
+     * Every dashboard panel but the morphing one hides the player. This doesn't
+     * depend on the perspective, because OptiFine's shadow pass switches it to
+     * third person, and the player would still cast a shadow.
+     */
+    private static boolean isDashboardHidingPlayer()
+    {
+        return UIScreen.getCurrentMenu() instanceof UIDashboard dashboard
+            && !(dashboard.getPanels().panel instanceof UIMorphingPanel);
     }
 
     public static boolean renderPlayer(AbstractClientPlayer player, float f, float g, MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i)
