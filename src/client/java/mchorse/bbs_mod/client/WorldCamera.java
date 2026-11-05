@@ -106,13 +106,27 @@ public class WorldCamera
         INSTANCE.rotation.rotationYXZ(MathUtils.toRad(-INSTANCE.yaw), MathUtils.toRad(INSTANCE.pitch), isControlled() ? MathUtils.toRad(BBSModClient.getCameraController().getRoll()) : 0F);
     }
 
-    public static void reset()
+    /**
+     * The entity that vanilla views the world from, i.e. the one that the BBS camera
+     * entity replaced while a camera controller is active
+     */
+    public static Entity getOriginalEntity()
     {
         Minecraft client = Minecraft.getMinecraft();
 
-        if (cameraEntity != null && client.getRenderViewEntity() == cameraEntity)
+        if (!isControlled())
         {
-            client.setRenderViewEntity(previousEntity != null && previousEntity.world == client.world ? previousEntity : client.player);
+            return client.getRenderViewEntity();
+        }
+
+        return previousEntity != null && previousEntity.world == client.world ? previousEntity : client.player;
+    }
+
+    public static void reset()
+    {
+        if (isControlled())
+        {
+            Minecraft.getMinecraft().setRenderViewEntity(getOriginalEntity());
         }
 
         previousEntity = null;

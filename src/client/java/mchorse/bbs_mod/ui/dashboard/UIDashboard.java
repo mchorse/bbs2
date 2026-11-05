@@ -41,6 +41,7 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.client.WorldCamera;
 import mchorse.bbs_mod.client.WorldRenderContext;
 import net.minecraftforge.fml.relauncher.FMLLaunchHandler;
 import net.minecraft.client.Minecraft;
@@ -155,7 +156,9 @@ public class UIDashboard extends UIBaseMenu
 
     public void copyCurrentEntityCamera()
     {
-        Entity cameraEntity = Minecraft.getMinecraft().getRenderViewEntity();
+        /* The render view entity is BBS's camera entity while a camera controller is active,
+         * and an empty film editor's runner leaves it at the world origin */
+        Entity cameraEntity = WorldCamera.getOriginalEntity();
         Vec3d eyePos = cameraEntity.getPositionEyes(1F);
         Camera camera = new Camera();
 
