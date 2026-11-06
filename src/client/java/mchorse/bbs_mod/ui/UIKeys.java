@@ -182,6 +182,9 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_SHAKE_AMOUNT = L10n.lang("bbs.ui.camera.panels.shake_amount");
     public static final IKey CAMERA_PANELS_SUBTITLE_BACKGROUND = L10n.lang("bbs.ui.camera.panels.subtitle.background");
     public static final IKey CAMERA_PANELS_SUBTITLE_CONSTRAINT = L10n.lang("bbs.ui.camera.panels.subtitle.constraints");
+    public static final IKey CAMERA_PANELS_SUBTITLE_FONT = L10n.lang("bbs.ui.camera.panels.subtitle.font");
+    public static final IKey CAMERA_PANELS_SUBTITLE_FONT_PICK = L10n.lang("bbs.ui.camera.panels.subtitle.font.pick");
+    public static final IKey CAMERA_PANELS_SUBTITLE_FONT_SIZE = L10n.lang("bbs.ui.camera.panels.subtitle.font.size");
     public static final IKey CAMERA_PANELS_SUBTITLE_IMAGE = L10n.lang("bbs.ui.camera.panels.subtitle.image");
     public static final IKey CAMERA_PANELS_SUBTITLE_IMAGE_PICK = L10n.lang("bbs.ui.camera.panels.subtitle.image.pick");
     public static final IKey CAMERA_PANELS_SUBTITLE_IMAGE_RIGHT = L10n.lang("bbs.ui.camera.panels.subtitle.image.right");
