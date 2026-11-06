@@ -53,7 +53,7 @@ public class ImageClip extends CameraClip implements IPlaceableClip
 
         this.image.update(this.texture.get(), this.placement.get(), color, this.fullscreen.get(), this.smooth.get());
 
-        Overlay.get(context).add(this.image);
+        Overlay.add(context, this.image);
     }
 
     @Override

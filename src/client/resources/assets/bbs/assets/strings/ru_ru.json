@@ -448,7 +448,7 @@
 	"bbs.ui.camera.panels.factor": "Фактор",
 	"bbs.ui.camera.panels.factor_tooltip": "Линейный коэффициент (от 0 до 1), чем меньше значение, тем больше сглаживание",
 	"bbs.ui.camera.panels.filter.add": "Добавить фильтр...",
-	"bbs.ui.camera.panels.filter.description": "Фильтры применяются сверху вниз, до наложений фильма. Перетаскивайте элементы, чтобы изменить порядок, и нажимайте на них для редактирования. Нажмите правой кнопкой мыши на список, чтобы добавить или удалить фильтр.",
+	"bbs.ui.camera.panels.filter.description": "Фильтры применяются сверху вниз к миру и к клипам изображений, субтитров и видео на нижних слоях",
 	"bbs.ui.camera.panels.filter.duplicate": "Дублировать фильтр",
 	"bbs.ui.camera.panels.filter.enabled": "Включить фильтр",
 	"bbs.ui.camera.panels.filter.filters.brightness_contrast": "Яркость / Контрастность",

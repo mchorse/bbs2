@@ -448,7 +448,7 @@
 	"bbs.ui.camera.panels.factor": "Factor",
 	"bbs.ui.camera.panels.factor_tooltip": "Linear factor (between 0 and 1), the smaller the value, the more it will smooth out",
 	"bbs.ui.camera.panels.filter.add": "Add filter...",
-	"bbs.ui.camera.panels.filter.description": "Filters run from top to bottom, before film overlays. Drag entries to reorder them and click an entry to edit it. Right-click the list to add or remove filters.",
+	"bbs.ui.camera.panels.filter.description": "Filters run from top to bottom over the world and the image, subtitle and video clips on lower layers",
 	"bbs.ui.camera.panels.filter.duplicate": "Duplicate filter",
 	"bbs.ui.camera.panels.filter.enabled": "Enable filter",
 	"bbs.ui.camera.panels.filter.filters.brightness_contrast": "Brightness / Contrast",
