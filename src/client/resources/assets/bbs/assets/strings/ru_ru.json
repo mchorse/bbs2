@@ -369,6 +369,7 @@
 	"bbs.ui.camera.editor.keys.clips.title": "Клипы",
 	"bbs.ui.camera.editor.keys.editor.fade_in": "Установить появление на месте курсора",
 	"bbs.ui.camera.editor.keys.editor.fade_out": "Установить затухание на месте курсора",
+	"bbs.ui.camera.editor.keys.editor.freeze_in_world": "Заморозить фильм в мире",
 	"bbs.ui.camera.editor.keys.editor.freeze_paused": "Заморозить во время паузы",
 	"bbs.ui.camera.editor.keys.editor.jump_backward": "Прыгнуть назад",
 	"bbs.ui.camera.editor.keys.editor.jump_forward": "Прыгнуть вперед",
