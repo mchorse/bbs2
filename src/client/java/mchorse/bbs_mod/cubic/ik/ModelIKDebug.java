@@ -292,7 +292,7 @@ public final class ModelIKDebug
 
         if (pole != null)
         {
-            DebugOverlay.segment(builder, matrix, thickness, true, dash, pts.get(1), pole, POLE, 0.4F * a);
+            DebugOverlay.segment(builder, matrix, thickness, true, dash, target, pole, POLE, 0.4F * a);
         }
 
         DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, target, goalRadius(unit), goalColor, a);

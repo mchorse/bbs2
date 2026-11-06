@@ -17,6 +17,7 @@ import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.ui.framework.UIScreen;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.Films;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
@@ -124,6 +125,14 @@ public class UIFilmPreview extends UIElement
             {
                 this.panel.getController().setPaused(!this.panel.getController().isPaused());
             });
+
+            Films films = BBSModClient.getFilms();
+            Film film = this.panel.getData();
+
+            if (film != null)
+            {
+                menu.action(Icons.SNOWFLAKE, UIKeys.CAMERA_EDITOR_KEYS_EDITOR_FREEZE_IN_WORLD, films.isFrozen(film.getId()), () -> films.toggleFrozen(film, this.panel.getCursor()));
+            }
         });
         this.teleport = new UIIcon(Icons.MOVE_TO, (b) -> this.panel.teleportToCamera());
         this.teleport.tooltip(UIKeys.FILM_TELEPORT_TITLE);

@@ -7,7 +7,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import mchorse.bbs_mod.graphics.BBSRenderCommand;
 import mchorse.bbs_mod.graphics.BBSRenderContext;
 import mchorse.bbs_mod.graphics.BBSRenderTargets;
 import mchorse.bbs_mod.graphics.BBSTransparency;
@@ -22,7 +21,6 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
 import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.misc.CurveClip;
-import mchorse.bbs_mod.camera.clips.misc.FilterClip;
 import mchorse.bbs_mod.camera.controller.CameraWorkCameraController;
 import mchorse.bbs_mod.camera.controller.PlayCameraController;
 import mchorse.bbs_mod.events.ModelBlockEntityUpdateCallback;
@@ -95,8 +93,7 @@ public class BBSRendering
 
     private static Texture texture;
     private static Runnable pendingExportResolutionAction;
-    private static List<FilterClip.FilterPass> filters = List.of();
-    private static List<BBSRenderCommand> overlays = List.of();
+    private static List<UIClipDataRenderer.Layer> layers = List.of();
     private static boolean frameCustom;
     private static boolean targetsActive;
     private static int frameWidth;
@@ -295,8 +292,7 @@ public class BBSRendering
         frameCustom = customSize;
         frameWidth = frameCustom ? getRenderWidth() : window.getWidth();
         frameHeight = frameCustom ? getRenderHeight() : window.getHeight();
-        filters = List.of();
-        overlays = List.of();
+        layers = List.of();
         BBSHudRendering.reset();
 
         if (Minecraft.getInstance().level != null)
@@ -314,12 +310,9 @@ public class BBSRendering
             return;
         }
 
-        filters = List.copyOf(FilterClip.getFilters(context));
+        boolean overlays = frameCustom || BBSModClient.getCameraController().getCurrent() instanceof PlayCameraController;
 
-        if (frameCustom || BBSModClient.getCameraController().getCurrent() instanceof PlayCameraController)
-        {
-            overlays = UIClipDataRenderer.extract(context, frameWidth, frameHeight, Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTexture().getFormat());
-        }
+        layers = UIClipDataRenderer.extract(context, frameWidth, frameHeight, Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTexture().getFormat(), overlays);
     }
 
     public static void beginRender()
@@ -476,8 +469,17 @@ public class BBSRendering
         Minecraft mc = Minecraft.getInstance();
         RenderTarget target = mc.gameRenderer.mainRenderTarget();
 
-        POST_PROCESSING.render(filters, target, BBSShaders.getFilmColorProgram(), tanHalfFov);
-        BBSRenderContext.render(overlays, RenderSystem.getDevice().createCommandEncoder(), target.getColorTextureView(), target.getDepthTextureView());
+        for (UIClipDataRenderer.Layer layer : layers)
+        {
+            if (layer.passes().isEmpty())
+            {
+                BBSRenderContext.render(layer.commands(), RenderSystem.getDevice().createCommandEncoder(), target.getColorTextureView(), target.getDepthTextureView());
+            }
+            else
+            {
+                POST_PROCESSING.render(layer.passes(), target, BBSShaders.getFilmColorProgram(), tanHalfFov);
+            }
+        }
         BBSHudRendering.render();
 
         Texture capture = getTexture();

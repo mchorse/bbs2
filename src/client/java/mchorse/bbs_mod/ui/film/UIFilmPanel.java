@@ -848,6 +848,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             this.queueExporter.cancel();
         }
 
+        this.refreshFrozen();
+
         super.close();
 
         BBSRendering.setCustomSize(false);
@@ -867,6 +869,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     @Override
     public void disappear()
     {
+        this.refreshFrozen();
+
         super.disappear();
 
         BBSRendering.setCustomSize(false);
@@ -877,6 +881,14 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         this.disableContext();
         this.secretPlay.removeFromParent();
+    }
+
+    private void refreshFrozen()
+    {
+        if (this.data != null)
+        {
+            BBSModClient.getFilms().refreshFrozen(this.data, this.getCursor());
+        }
     }
 
     private void disableContext()
@@ -953,6 +965,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     @Override
     public void fill(Film data)
     {
+        this.refreshFrozen();
         this.notifyServer(ActionState.STOP);
         this.captureTimelineScroll();
         super.fill(data);

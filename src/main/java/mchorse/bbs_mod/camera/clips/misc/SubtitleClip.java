@@ -73,7 +73,7 @@ public class SubtitleClip extends CameraClip implements IPlaceableClip
         this.subtitle.updateBackground(this.background.get().getARGBColor(), this.backgroundOffset.get(), this.shadow.get(), this.shadowOpaque.get());
         this.subtitle.updateConstraints(this.lineHeight.get(), this.maxWidth.get());
         this.subtitle.updateImage(this.image.get(), this.imageRight.get(), this.imageScale.get());
-        Overlay.get(context).add(this.subtitle);
+        Overlay.add(context, this.subtitle);
     }
 
     @Override

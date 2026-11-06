@@ -12,6 +12,7 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.util.TextureViewAndSampler;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.clips.CameraClipContext;
+import mchorse.bbs_mod.camera.clips.misc.Filter;
 import mchorse.bbs_mod.camera.clips.misc.Image;
 import mchorse.bbs_mod.camera.clips.misc.Overlay;
 import mchorse.bbs_mod.camera.clips.misc.Subtitle;
@@ -41,10 +42,29 @@ import java.util.List;
 
 public class UIClipDataRenderer
 {
-    public static List<BBSRenderCommand> extract(CameraClipContext context, int pixelWidth, int pixelHeight, GpuFormat format)
+    public static List<Layer> extract(CameraClipContext context, int pixelWidth, int pixelHeight, GpuFormat format, boolean overlays)
     {
+        List<Layer> layers = new ArrayList<>();
+        List<Filter.Pass> passes = new ArrayList<>();
+
+        if (!overlays)
+        {
+            for (Overlay overlay : Overlay.get(context))
+            {
+                if (overlay instanceof Filter filter)
+                {
+                    passes.addAll(filter.passes);
+                }
+            }
+
+            flushFilters(layers, passes, List.of(), 0);
+
+            return layers;
+        }
+
         float width = pixelWidth * Placement.HEIGHT / Math.max(1, pixelHeight);
         float height = Placement.HEIGHT;
+        int start = 0;
 
         try (BBSRenderContext render = new BBSRenderContext(projection(0F, width, height, 0F), new Matrix4f(), format, false))
         {
@@ -52,6 +72,15 @@ public class UIClipDataRenderer
 
             for (Overlay overlay : Overlay.get(context))
             {
+                if (overlay instanceof Filter filter)
+                {
+                    passes.addAll(filter.passes);
+
+                    continue;
+                }
+
+                start = flushFilters(layers, passes, render.snapshot(), start);
+
                 if (overlay instanceof Video video)
                 {
                     VideoPlayer player = video.video == null ? null : BBSModClient.getVideos().getPlayer(video, video.video);
@@ -70,8 +99,39 @@ public class UIClipDataRenderer
                 }
             }
 
-            return render.snapshot();
+            List<BBSRenderCommand> commands = render.snapshot();
+
+            start = flushFilters(layers, passes, commands, start);
+
+            if (commands.size() > start)
+            {
+                layers.add(new Layer(List.of(), List.copyOf(commands.subList(start, commands.size()))));
+            }
         }
+
+        return layers;
+    }
+
+    /**
+     * Ends the run of overlay commands that come before the gathered filter passes, so the passes
+     * change those overlays and the world, but not the overlays on upper layers
+     */
+    private static int flushFilters(List<Layer> layers, List<Filter.Pass> passes, List<BBSRenderCommand> commands, int start)
+    {
+        if (passes.isEmpty())
+        {
+            return start;
+        }
+
+        if (commands.size() > start)
+        {
+            layers.add(new Layer(List.of(), List.copyOf(commands.subList(start, commands.size()))));
+        }
+
+        layers.add(new Layer(List.copyOf(passes), List.of()));
+        passes.clear();
+
+        return commands.size();
     }
 
     private static Matrix4f projection(float left, float right, float bottom, float top)
@@ -243,5 +303,8 @@ public class UIClipDataRenderer
     }
 
     private record TextLine(FormattedCharSequence text, int x, int y)
+    {}
+
+    public record Layer(List<Filter.Pass> passes, List<BBSRenderCommand> commands)
     {}
 }

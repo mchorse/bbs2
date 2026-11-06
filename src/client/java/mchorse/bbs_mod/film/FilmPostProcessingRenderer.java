@@ -16,7 +16,7 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.util.TextureViewAndSampler;
-import mchorse.bbs_mod.camera.clips.misc.FilterClip.FilterPass;
+import mchorse.bbs_mod.camera.clips.misc.Filter;
 import mchorse.bbs_mod.graphics.shader.BBSMesh;
 import mchorse.bbs_mod.graphics.shader.BBSShader;
 import org.joml.Vector4f;
@@ -31,7 +31,7 @@ public class FilmPostProcessingRenderer implements AutoCloseable
     private RenderTarget first;
     private RenderTarget second;
 
-    public void render(List<FilterPass> filters, RenderTarget target, BBSShader shader, float tanHalfFov)
+    public void render(List<Filter.Pass> filters, RenderTarget target, BBSShader shader, float tanHalfFov)
     {
         if (filters.isEmpty() || target.width <= 0 || target.height <= 0)
         {
@@ -44,7 +44,7 @@ public class FilmPostProcessingRenderer implements AutoCloseable
         GpuTextureView source = target.getColorTextureView();
         RenderTarget destination = this.first;
 
-        for (FilterPass filter : filters)
+        for (Filter.Pass filter : filters)
         {
             shader.getUniform("FilterType").set(filter.type());
             shader.getUniform("Parameters").set(filter.first(), filter.second(), filter.third());

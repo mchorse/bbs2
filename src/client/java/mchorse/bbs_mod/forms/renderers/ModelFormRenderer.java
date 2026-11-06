@@ -74,9 +74,10 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
     private MatrixCache bones = new MatrixCache();
 
-    private ActionsConfig lastConfigs;
-    private IAnimator animator;
-    private ModelInstance lastModel;
+    /* UI thumbnails read frozen base values (see FormRenderer.renderUI), while the
+     * film editor shares this form with the world, so each side keeps its own animator */
+    private final AnimatorState world = new AnimatorState();
+    private final AnimatorState ui = new AnimatorState();
     private boolean ikAppliedThisRender;
     private boolean physicsAppliedThisRender;
     private boolean constraintsAppliedThisRender;
@@ -148,7 +149,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
     public IAnimator getAnimator()
     {
-        return this.animator;
+        return this.world.animator;
     }
 
     public ModelInstance getModel()
@@ -163,35 +164,13 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
     public void resetAnimator()
     {
-        this.animator = null;
-        this.lastModel = null;
+        this.world.reset();
+        this.ui.reset();
     }
 
     public void ensureAnimator(float transition)
     {
-        ModelInstance model = this.getModel();
-        ActionsConfig actionsConfig = this.form.actions.get();
-
-        if (model == null || this.lastModel == model)
-        {
-            /* Update the config */
-            if (this.animator != null && !Objects.equals(actionsConfig, this.lastConfigs))
-            {
-                this.animator.setup(model, actionsConfig, true);
-
-                this.lastConfigs = new ActionsConfig();
-                this.lastConfigs.copy(actionsConfig);
-            }
-
-            return;
-        }
-
-        this.animator = model.config.procedural.get() ? new ProceduralAnimator() : new Animator();
-        this.animator.setup(model, actionsConfig, false);
-
-        this.lastConfigs = new ActionsConfig();
-        this.lastConfigs.copy(actionsConfig);
-        this.lastModel = model;
+        this.world.ensure(this.getModel(), this.form.actions.get());
     }
 
     @Override
@@ -223,11 +202,11 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
     {
         context.batcher.flush();
 
-        this.ensureAnimator(context.getTransition());
-
         ModelInstance model = this.getModel();
 
-        if (this.animator != null && model != null)
+        this.ui.ensure(model, this.form.actions.get());
+
+        if (this.ui.animator != null && model != null)
         {
             PoseStack stack = context.batcher.getPoseStack();
 
@@ -245,7 +224,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
             model.model.resetPose();
 
-            this.animator.applyActions(null, model, context.getTransition());
+            this.ui.animator.applyActions(null, model, context.getTransition());
             model.model.applyPose(this.getPose());
 
             MatrixStackUtils.multiply(stack, uiMatrix);
@@ -485,7 +464,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
     {
         ModelInstance model = this.getModel();
 
-        if (this.animator == null || model == null)
+        if (this.world.animator == null || model == null)
         {
             return super.renderArm(matrices, light, player, hand);
         }
@@ -568,7 +547,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         ModelInstance model = this.getModel();
 
-        if (this.animator != null && model != null)
+        if (this.world.animator != null && model != null)
         {
             Link link = this.form.texture.get();
             Link texture = link == null ? model.getTexture() : link;
@@ -584,7 +563,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             }
             model.model.resetPose();
 
-            this.animator.applyActions(context.entity, model, context.getTransition());
+            this.world.animator.applyActions(context.entity, model, context.getTransition());
             model.model.applyPose(this.getPose());
 
             context.stack.rotate(Axis.YP.rotation(MathUtils.PI));
@@ -711,11 +690,11 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         matrices.put(prefix, mm, oo);
 
-        if (this.animator != null && model != null)
+        if (this.world.animator != null && model != null)
         {
             model.model.resetPose();
 
-            this.animator.applyActions(entity, model, transition);
+            this.world.animator.applyActions(entity, model, transition);
             model.model.applyPose(this.getPose());
 
             model.form = this.form;
@@ -831,9 +810,9 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         model.model.resetPose();
 
-        if (!rest && this.animator != null)
+        if (!rest && this.world.animator != null)
         {
-            this.animator.applyActions(entity, model, transition);
+            this.world.animator.applyActions(entity, model, transition);
             model.model.applyPose(this.getPose());
         }
 
@@ -862,9 +841,47 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
     {
         this.ensureAnimator(0F);
 
-        if (this.animator != null)
+        if (this.world.animator != null)
         {
-            this.animator.update(entity);
+            this.world.animator.update(entity);
+        }
+    }
+
+    private static class AnimatorState
+    {
+        private IAnimator animator;
+        private ModelInstance lastModel;
+        private ActionsConfig lastConfigs;
+
+        public void reset()
+        {
+            this.animator = null;
+            this.lastModel = null;
+        }
+
+        public void ensure(ModelInstance model, ActionsConfig actionsConfig)
+        {
+            if (model == null || this.lastModel == model)
+            {
+                if (this.animator != null && !Objects.equals(actionsConfig, this.lastConfigs))
+                {
+                    this.animator.setup(model, actionsConfig, true);
+                    this.rememberConfigs(actionsConfig);
+                }
+
+                return;
+            }
+
+            this.animator = model.config.procedural.get() ? new ProceduralAnimator() : new Animator();
+            this.animator.setup(model, actionsConfig, false);
+            this.rememberConfigs(actionsConfig);
+            this.lastModel = model;
+        }
+
+        private void rememberConfigs(ActionsConfig actionsConfig)
+        {
+            this.lastConfigs = new ActionsConfig();
+            this.lastConfigs.copy(actionsConfig);
         }
     }
     private record ArmGroupState(boolean visible, float lighting, Color color, Transform transform, Quaternionf orient, Vector3f offset)
