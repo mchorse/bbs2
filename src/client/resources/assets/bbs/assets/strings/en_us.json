@@ -1237,6 +1237,7 @@
 	"bbs.ui.keyframes.context.shape": "Change keyframes' shape",
 	"bbs.ui.keyframes.context.simplify": "Simplify keyframes",
 	"bbs.ui.keyframes.context.spread": "Spread keyframes equally",
+	"bbs.ui.keyframes.enabled": "Enabled",
 	"bbs.ui.keyframes.forced_duration": "Forced duration",
 	"bbs.ui.keyframes.keys.category": "Keyframes editor",
 	"bbs.ui.keyframes.keys.deselect": "Deselect keyframes",

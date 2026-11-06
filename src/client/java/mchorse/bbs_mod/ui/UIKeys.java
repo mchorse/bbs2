@@ -894,6 +894,7 @@ public class UIKeys
     public static final IKey KEYFRAMES_CONTEXT_SHAPE = L10n.lang("bbs.ui.keyframes.context.shape");
     public static final IKey KEYFRAMES_CONTEXT_SIMPLIFY = L10n.lang("bbs.ui.keyframes.context.simplify");
     public static final IKey KEYFRAMES_CONTEXT_SPREAD = L10n.lang("bbs.ui.keyframes.context.spread");
+    public static final IKey KEYFRAMES_ENABLED = L10n.lang("bbs.ui.keyframes.enabled");
     public static final IKey KEYFRAMES_FORCED_DURATION = L10n.lang("bbs.ui.keyframes.forced_duration");
     public static final IKey KEYFRAMES_KEYS_CATEGORY = L10n.lang("bbs.ui.keyframes.keys.category");
     public static final IKey KEYFRAMES_KEYS_DESELECT = L10n.lang("bbs.ui.keyframes.keys.deselect");
