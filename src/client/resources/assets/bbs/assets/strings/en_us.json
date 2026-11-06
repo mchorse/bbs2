@@ -369,6 +369,7 @@
 	"bbs.ui.camera.editor.keys.clips.title": "Clips",
 	"bbs.ui.camera.editor.keys.editor.fade_in": "Set fade in at cursor",
 	"bbs.ui.camera.editor.keys.editor.fade_out": "Set fade out at cursor",
+	"bbs.ui.camera.editor.keys.editor.freeze_in_world": "Freeze film in world",
 	"bbs.ui.camera.editor.keys.editor.freeze_paused": "Freeze when paused",
 	"bbs.ui.camera.editor.keys.editor.jump_backward": "Jump backward",
 	"bbs.ui.camera.editor.keys.editor.jump_forward": "Jump forward",
