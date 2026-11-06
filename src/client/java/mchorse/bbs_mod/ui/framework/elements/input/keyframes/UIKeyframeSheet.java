@@ -2,6 +2,7 @@ package mchorse.bbs_mod.ui.framework.elements.input.keyframes;
 
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.obj.shapes.ShapeKeys;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.utils.interps.Interpolation;
@@ -9,7 +10,9 @@ import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 public class UIKeyframeSheet extends UIKeyframeElement
@@ -36,6 +39,26 @@ public class UIKeyframeSheet extends UIKeyframeElement
      * {@link #channel} is), so they stay out of selection and hit-testing.
      */
     public final List<KeyframeChannel> ghosts = new ArrayList<>();
+
+    private static ShapeKeys addShapeKeys(ShapeKeys current, ShapeKeys edited, ShapeKeys original)
+    {
+        ShapeKeys result = current.copy();
+        Set<String> keys = new HashSet<>(edited.shapeKeys.keySet());
+
+        keys.addAll(original.shapeKeys.keySet());
+
+        for (String key : keys)
+        {
+            float delta = edited.shapeKeys.getOrDefault(key, 0F) - original.shapeKeys.getOrDefault(key, 0F);
+
+            if (delta != 0F)
+            {
+                result.shapeKeys.put(key, result.shapeKeys.getOrDefault(key, 0F) + delta);
+            }
+        }
+
+        return result;
+    }
 
     public UIKeyframeSheet(int color, boolean separator, KeyframeChannel channel, BaseValueBasic property)
     {
@@ -170,6 +193,17 @@ public class UIKeyframeSheet extends UIKeyframeElement
             else if (selectedValue instanceof Long)
             {
                 keyframe.setValue((long) keyframe.getValue() + valueNumber.longValue() - (long) selectedValue, dirty);
+            }
+            else if (value instanceof Boolean edited && selectedValue instanceof Boolean original)
+            {
+                if (!edited.equals(original))
+                {
+                    keyframe.setValue(!((Boolean) keyframe.getValue()), dirty);
+                }
+            }
+            else if (value instanceof ShapeKeys edited && selectedValue instanceof ShapeKeys original)
+            {
+                keyframe.setValue(addShapeKeys((ShapeKeys) keyframe.getValue(), edited, original), dirty);
             }
             else
             {

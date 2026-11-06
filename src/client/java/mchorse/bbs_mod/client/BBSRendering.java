@@ -11,7 +11,7 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
 import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.misc.CurveClip;
-import mchorse.bbs_mod.camera.clips.misc.FilterClip;
+import mchorse.bbs_mod.camera.clips.misc.Filter;
 import mchorse.bbs_mod.camera.controller.CameraWorkCameraController;
 import mchorse.bbs_mod.camera.controller.PlayCameraController;
 import mchorse.bbs_mod.events.ModelBlockEntityUpdateCallback;
@@ -59,6 +59,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 public class BBSRendering
@@ -473,6 +474,23 @@ public class BBSRendering
         return null;
     }
 
+    private static Batcher2D getOverlayBatcher(Minecraft mc)
+    {
+        UIBaseMenu menu = UIScreen.getCurrentMenu();
+
+        if (customSize && menu instanceof UIDashboard dashboard && dashboard.getPanels().panel instanceof UIFilmPanel)
+        {
+            return menu.context.batcher;
+        }
+
+        if (BBSModClient.getCameraController().getCurrent() instanceof PlayCameraController)
+        {
+            return new Batcher2D(new DrawContext(mc));
+        }
+
+        return null;
+    }
+
     public static void onRenderPostProcessing()
     {
         if (!postProcessingPending)
@@ -483,24 +501,23 @@ public class BBSRendering
         postProcessingPending = false;
 
         Minecraft mc = Minecraft.getMinecraft();
-        UIBaseMenu currentMenu = UIScreen.getCurrentMenu();
         CameraClipContext context = getViewedClipContext();
 
-        if (context != null && context.clips != null)
+        if (context == null || context.clips == null)
         {
-            POST_PROCESSING.render(FilterClip.getFilters(context), mc.getFramebuffer(), BBSShaders.getFilmColorProgram(), tanHalfFov);
+            return;
         }
 
-        if (customSize && currentMenu instanceof UIDashboard dashboard && dashboard.getPanels().panel instanceof UIFilmPanel panel)
-        {
-            UIClipDataRenderer.renderData(currentMenu.context.batcher.getContext().getMatrices(), currentMenu.context.batcher, panel.getRunner().getContext());
-        }
-        else if (BBSModClient.getCameraController().getCurrent() instanceof PlayCameraController controller)
-        {
-            DrawContext drawContext = new DrawContext(mc);
-            Batcher2D batcher = new Batcher2D(drawContext);
+        Consumer<List<Filter.Pass>> postProcessing = (passes) -> POST_PROCESSING.render(passes, mc.getFramebuffer(), BBSShaders.getFilmColorProgram(), tanHalfFov);
+        Batcher2D batcher = getOverlayBatcher(mc);
 
-            UIClipDataRenderer.renderData(batcher.getContext().getMatrices(), batcher, controller.getContext());
+        if (batcher == null)
+        {
+            UIClipDataRenderer.renderFilters(context, postProcessing);
+        }
+        else
+        {
+            UIClipDataRenderer.renderData(batcher.getContext().getMatrices(), batcher, context, postProcessing);
         }
     }
 

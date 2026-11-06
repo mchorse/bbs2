@@ -5,6 +5,7 @@ import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.graphics.VertexSorter;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.clips.CameraClipContext;
+import mchorse.bbs_mod.camera.clips.misc.Filter;
 import mchorse.bbs_mod.camera.clips.misc.Image;
 import mchorse.bbs_mod.camera.clips.misc.Overlay;
 import mchorse.bbs_mod.camera.clips.misc.Subtitle;
@@ -30,8 +31,10 @@ import mchorse.bbs_mod.graphics.MatrixStack;
 import mchorse.bbs_mod.graphics.RotationAxis;
 import org.joml.Matrix4f;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class UIClipDataRenderer
@@ -52,7 +55,25 @@ public class UIClipDataRenderer
         });
     }
 
-    public static void renderData(MatrixStack stack, Batcher2D batcher, CameraClipContext context)
+    public static void renderFilters(CameraClipContext context, Consumer<List<Filter.Pass>> postProcessing)
+    {
+        List<Filter.Pass> passes = new ArrayList<>();
+
+        for (Overlay overlay : Overlay.get(context))
+        {
+            if (overlay instanceof Filter filter)
+            {
+                passes.addAll(filter.passes);
+            }
+        }
+
+        if (!passes.isEmpty())
+        {
+            postProcessing.accept(passes);
+        }
+    }
+
+    public static void renderData(MatrixStack stack, Batcher2D batcher, CameraClipContext context, Consumer<List<Filter.Pass>> postProcessing)
     {
         List<Overlay> overlays = Overlay.get(context);
 
@@ -79,9 +100,19 @@ public class UIClipDataRenderer
         Framebuffer framebuffer = null;
         Texture subtitleTexture = null;
         FontRenderer font = null;
+        List<Filter.Pass> passes = new ArrayList<>();
 
         for (Overlay overlay : overlays)
         {
+            if (overlay instanceof Filter filter)
+            {
+                passes.addAll(filter.passes);
+
+                continue;
+            }
+
+            flushFilters(batcher, passes, postProcessing);
+
             if (overlay instanceof Video video)
             {
                 VideoPlayer player = video.video == null ? null : BBSModClient.getVideos().getPlayer(video, video.video);
@@ -112,10 +143,24 @@ public class UIClipDataRenderer
             }
         }
 
+        flushFilters(batcher, passes, postProcessing);
+
         RenderSystem.setProjectionMatrix(cache, VertexSorter.BY_Z);
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
         MatrixStackUtils.restoreMatrices();
+    }
+
+    private static void flushFilters(Batcher2D batcher, List<Filter.Pass> passes, Consumer<List<Filter.Pass>> postProcessing)
+    {
+        if (passes.isEmpty())
+        {
+            return;
+        }
+
+        batcher.flush();
+        postProcessing.accept(passes);
+        passes.clear();
     }
 
     private static void renderImage(MatrixStack stack, Batcher2D batcher, Image image, Texture texture, float width, float height)

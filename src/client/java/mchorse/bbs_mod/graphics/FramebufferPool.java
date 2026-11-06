@@ -40,9 +40,10 @@ public class FramebufferPool
 
         try
         {
+            /* Storage goes in before attaching: some Intel drivers do not revalidate
+             * an attachment whose image gets defined after it was attached. */
             Texture texture = new Texture();
 
-            framebuffer.deleteTextures().attach(texture);
             texture.setSize(width, height);
             texture.setFilter(TextureFilter.NEAREST);
             texture.setWrap(TextureWrap.CLAMP_TO_EDGE);
@@ -51,8 +52,10 @@ public class FramebufferPool
 
             Renderbuffer depth = new Renderbuffer();
 
-            framebuffer.attach(depth);
             depth.resize(width, height);
+
+            framebuffer.deleteTextures().attach(texture);
+            framebuffer.attach(depth);
 
             GL11.glDrawBuffer(GL30.GL_COLOR_ATTACHMENT0);
             GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0);

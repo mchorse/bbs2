@@ -3,9 +3,11 @@ package mchorse.bbs_mod.cubic.physics;
 import mchorse.bbs_mod.client.BBSShaders;
 
 import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
 import mchorse.bbs_mod.cubic.render.CubicRenderer.PivotFrame;
+import mchorse.bbs_mod.cubic.render.DebugOverlay;
 import mchorse.bbs_mod.cubic.render.ModelPivotFrames;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.forms.Form;
@@ -13,7 +15,6 @@ import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
-import net.minecraft.client.renderer.EntityRenderer;
 import mchorse.bbs_mod.graphics.vertex.Tessellator;
 import mchorse.bbs_mod.graphics.vertex.VertexFormat;
 import mchorse.bbs_mod.graphics.vertex.VertexFormats;
@@ -29,6 +30,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
 public final class ModelPhysicsDebug
 {
     private static final float[] WIRE = {0.90F, 0.92F, 0.95F};
@@ -36,6 +38,14 @@ public final class ModelPhysicsDebug
     private static final float[] TARGET = {0.22F, 0.84F, 0.55F};
     private static final float[] ANCHOR = {1.00F, 0.55F, 0.15F};
     private static final float[] WIND = {0.55F, 0.95F, 1.00F};
+
+    /* Same scale as ModelIKDebug: fractions of the rig's mean rest bone length (DebugOverlay.modelUnit). */
+    private static final float LINE_THICKNESS = 0.05F;
+    private static final float DASH = 0.12F;
+    private static final float TARGET_RADIUS = 0.15F;
+    private static final float END_RADIUS = 0.1F;
+    private static final float JOINT_RADIUS = 0.07F;
+    private static final float WIND_RADIUS = 0.05F;
 
     /** Arrow length per unit of wind force, in chain-segment lengths, so the arrows scale with the chain. */
     private static final float WIND_ARROW_GAIN = 1.5F;
@@ -63,6 +73,7 @@ public final class ModelPhysicsDebug
         }
 
         Map<String, PivotFrame> frames = collectFrames(model, compiled);
+        float unit = DebugOverlay.modelUnit(model);
 
         RenderSystem.disableDepthTest();
         RenderSystem.disableCull();
@@ -83,16 +94,31 @@ public final class ModelPhysicsDebug
         float windMagnitude = PhysicsForces.prepareWind(compiled.wind(), 1F, windDir);
         Matrix4f matrix = new Matrix4f(stack.peek().getPositionMatrix());
         Matrix4f inverse = windMagnitude > 0F ? new Matrix4f(matrix).invert() : null;
+        BufferBuilder builder = Tessellator.getInstance().getBuffer();
+
+        builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
 
         for (ModelPhysicsCache.CompiledChain chain : compiled.chains())
         {
-            drawChain(stack, model, frames, chain, selectedRoot);
+            List<Vector3f> pts = chainPoints(model, frames, chain);
+
+            if (pts == null)
+            {
+                continue;
+            }
+
+            boolean sel = selectedRoot == null || selectedRoot.isEmpty() || chain.attach().equals(selectedRoot);
+            float a = (sel ? 1F : 0.4F) * BBSSettings.ikHandleOpacity.get();
+
+            drawChain(builder, stack, frames, chain, pts, unit, a);
 
             if (inverse != null)
             {
-                drawWind(stack, model, frames, chain, selectedRoot, compiled.wind(), windDir, windMagnitude, age, matrix, inverse);
+                drawWind(builder, stack, chain, pts, unit, a, compiled.wind(), windDir, windMagnitude, age, matrix, inverse);
             }
         }
+
+        Draw.drawBuffer(builder);
 
         stack.pop();
 
@@ -135,8 +161,10 @@ public final class ModelPhysicsDebug
         }
 
         Map<String, PivotFrame> frames = collectFrames(model, compiled);
+        float unit = DebugOverlay.modelUnit(model);
 
         RenderSystem.disableDepthTest();
+        RenderSystem.disableCull();
         RenderSystem.setShader(BBSShaders::getPositionColorProgram);
 
         stack.push();
@@ -160,9 +188,7 @@ public final class ModelPhysicsDebug
 
             if (target != null)
             {
-                float s = segmentUnit(chain.restLengths()) * 0.2F;
-
-                pickMarker(builder, stack, stencilMap, form, target, s, chain.targetBone());
+                pickMarker(builder, stack, stencilMap, form, target, radius(unit, TARGET_RADIUS), chain.targetBone());
             }
         }
 
@@ -170,16 +196,22 @@ public final class ModelPhysicsDebug
 
         stack.pop();
 
+        RenderSystem.enableCull();
         RenderSystem.enableDepthTest();
     }
 
-    /** Draws one pickable cube encoding the next stencil id and claims it for {@code bone}, so a click selects that bone. */
-    private static void pickMarker(BufferBuilder builder, MatrixStack stack, StencilMap stencilMap, Form form, Vector3f p, float s, String bone)
+    private static float radius(float unit, float factor)
+    {
+        return unit * factor * BBSSettings.ikHandleSize.get();
+    }
+
+    /** Draws one pickable diamond encoding the next stencil id and claims it for {@code bone}, so a click selects that bone. */
+    private static void pickMarker(BufferBuilder builder, MatrixStack stack, StencilMap stencilMap, Form form, Vector3f p, float radius, String bone)
     {
         int id = stencilMap.objectIndex;
+        float[] color = {(id & 0xFF) / 255F, (id >> 8 & 0xFF) / 255F, (id >> 16 & 0xFF) / 255F};
 
-        Draw.fillBox(builder, stack, p.x - s, p.y - s, p.z - s, p.x + s, p.y + s, p.z + s, (id & 0xFF) / 255F, (id >> 8 & 0xFF) / 255F, (id >> 16 & 0xFF) / 255F, 1F);
-
+        DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, p, radius, color, 1F);
         stencilMap.addPicking(form, bone);
     }
 
@@ -237,60 +269,36 @@ public final class ModelPhysicsDebug
         return pts;
     }
 
-    private static void drawChain(MatrixStack stack, IModel model, Map<String, PivotFrame> frames, ModelPhysicsCache.CompiledChain chain, String selectedRoot)
+    private static void drawChain(BufferBuilder builder, MatrixStack stack, Map<String, PivotFrame> frames, ModelPhysicsCache.CompiledChain chain, List<Vector3f> pts, float unit, float a)
     {
-        List<Vector3f> pts = chainPoints(model, frames, chain);
-
-        if (pts == null)
-        {
-            return;
-        }
-
         Vector3f tip = pts.get(pts.size() - 1);
-
         Vector3f target = chain.targetBone() == null || chain.targetBone().isEmpty() ? null : position(frames, chain.targetBone());
-
-        float unit = segmentUnit(chain.restLengths());
-        boolean sel = selectedRoot == null || selectedRoot.isEmpty() || chain.attach().equals(selectedRoot);
-        float a = sel ? 1F : 0.4F;
-
         Matrix4f matrix = stack.peek().getPositionMatrix();
-
-        /* Lines: the bone chain plus a faint bridge to the attach bone. */
-        BufferBuilder lines = Tessellator.getInstance().getBuffer();
-        lines.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+        float thickness = unit * LINE_THICKNESS;
 
         for (int i = 0; i < pts.size() - 1; i++)
         {
-            addLine(lines, matrix, pts.get(i), pts.get(i + 1), WIRE, 0.9F * a);
+            DebugOverlay.segment(builder, matrix, thickness, false, 0F, pts.get(i), pts.get(i + 1), WIRE, 0.9F * a);
         }
 
         if (target != null)
         {
-            addLine(lines, matrix, tip, target, TARGET, 0.4F * a);
+            DebugOverlay.segment(builder, matrix, thickness, true, unit * DASH, tip, target, TARGET, 0.4F * a);
         }
 
-        Draw.drawBuffer(lines);
-
-        /* Solid spheres: the pinned anchor, joints, the simulated tip and the attach bone. */
-        BufferBuilder dots = Tessellator.getInstance().getBuffer();
-        dots.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-
-        orb(dots, stack, pts.get(0), unit * 0.1F, ANCHOR, a);
+        DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, pts.get(0), radius(unit, END_RADIUS), ANCHOR, a);
 
         for (int i = 1; i < pts.size() - 1; i++)
         {
-            orb(dots, stack, pts.get(i), unit * 0.07F, WIRE, a);
+            DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, pts.get(i), radius(unit, JOINT_RADIUS), WIRE, a);
         }
 
-        orb(dots, stack, tip, unit * 0.1F, TIP, a);
+        DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, tip, radius(unit, END_RADIUS), TIP, a);
 
         if (target != null)
         {
-            orb(dots, stack, target, unit * 0.12F, TARGET, a);
+            DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, target, radius(unit, TARGET_RADIUS), TARGET, a);
         }
-
-        Draw.drawBuffer(dots);
     }
 
     /**
@@ -299,25 +307,12 @@ public final class ModelPhysicsDebug
      * Each arrow points in the displayed-world wind direction. The pinned anchor (point 0) feels no wind, so
      * it is skipped. Length is proportional to the force, scaled to the chain's segment length.
      */
-    private static void drawWind(MatrixStack stack, IModel model, Map<String, PivotFrame> frames, ModelPhysicsCache.CompiledChain chain, String selectedRoot, ModelPhysicsConfig.Wind wind, Vector3f windDir, float windMagnitude, int age, Matrix4f matrix, Matrix4f inverse)
+    private static void drawWind(BufferBuilder builder, MatrixStack stack, ModelPhysicsCache.CompiledChain chain, List<Vector3f> pts, float unit, float a, ModelPhysicsConfig.Wind wind, Vector3f windDir, float windMagnitude, int age, Matrix4f matrix, Matrix4f inverse)
     {
-        List<Vector3f> pts = chainPoints(model, frames, chain);
-
-        if (pts == null || pts.size() < 2)
-        {
-            return;
-        }
-
-        boolean sel = selectedRoot == null || selectedRoot.isEmpty() || chain.attach().equals(selectedRoot);
-        float a = sel ? 1F : 0.4F;
-        float unit = segmentUnit(chain.restLengths());
-
+        float gain = segmentUnit(chain.restLengths()) * WIND_ARROW_GAIN;
+        float thickness = unit * LINE_THICKNESS;
         Vector3f world = new Vector3f();
         Vector3f force = new Vector3f();
-        List<Vector3f> tips = new ArrayList<>(pts.size());
-
-        BufferBuilder lines = Tessellator.getInstance().getBuffer();
-        lines.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
 
         for (int i = 1; i < pts.size(); i++)
         {
@@ -327,25 +322,13 @@ public final class ModelPhysicsDebug
              * carry the world-space force back into local space so the arrow points the right way on screen. */
             matrix.transformPosition(world.set(p));
             PhysicsForces.windForceAt(windDir, windMagnitude, wind, age, world, force);
-            inverse.transformDirection(force).mul(unit * WIND_ARROW_GAIN);
+            inverse.transformDirection(force).mul(gain);
 
             Vector3f end = new Vector3f(p).add(force);
 
-            addLine(lines, matrix, p, end, WIND, 0.85F * a);
-            tips.add(end);
+            DebugOverlay.segment(builder, matrix, thickness, false, 0F, p, end, WIND, 0.85F * a);
+            DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, end, radius(unit, WIND_RADIUS), WIND, a);
         }
-
-        Draw.drawBuffer(lines);
-
-        BufferBuilder dots = Tessellator.getInstance().getBuffer();
-        dots.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-
-        for (Vector3f end : tips)
-        {
-            orb(dots, stack, end, unit * 0.05F, WIND, a);
-        }
-
-        Draw.drawBuffer(dots);
     }
 
     /**
@@ -377,24 +360,10 @@ public final class ModelPhysicsDebug
         return new Vector3f(frame.position()).add(dir);
     }
 
-    private static void orb(BufferBuilder builder, MatrixStack stack, Vector3f p, float radius, float[] col, float a)
-    {
-        stack.push();
-        stack.translate(p.x, p.y, p.z);
-        Draw.sphere(builder, stack, radius, 9, 9, col[0], col[1], col[2], a);
-        stack.pop();
-    }
-
     private static Vector3f position(Map<String, PivotFrame> frames, String bone)
     {
         PivotFrame frame = frames.get(bone);
 
         return frame == null ? null : new Vector3f(frame.position());
-    }
-
-    private static void addLine(BufferBuilder builder, Matrix4f matrix, Vector3f p1, Vector3f p2, float[] col, float a)
-    {
-        builder.vertex(matrix, p1.x, p1.y, p1.z).color(col[0], col[1], col[2], a).next();
-        builder.vertex(matrix, p2.x, p2.y, p2.z).color(col[0], col[1], col[2], a).next();
     }
 }

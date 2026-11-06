@@ -55,6 +55,7 @@ public class UIKeys
     public static final IKey CAMERA_EDITOR_KEYS_CLIPS_TITLE = L10n.lang("bbs.ui.camera.editor.keys.clips.title");
     public static final IKey CAMERA_EDITOR_KEYS_EDITOR_FADE_IN = L10n.lang("bbs.ui.camera.editor.keys.editor.fade_in");
     public static final IKey CAMERA_EDITOR_KEYS_EDITOR_FADE_OUT = L10n.lang("bbs.ui.camera.editor.keys.editor.fade_out");
+    public static final IKey CAMERA_EDITOR_KEYS_EDITOR_FREEZE_IN_WORLD = L10n.lang("bbs.ui.camera.editor.keys.editor.freeze_in_world");
     public static final IKey CAMERA_EDITOR_KEYS_EDITOR_FREEZE_PAUSED = L10n.lang("bbs.ui.camera.editor.keys.editor.freeze_paused");
     public static final IKey CAMERA_EDITOR_KEYS_EDITOR_JUMP_BACKWARD = L10n.lang("bbs.ui.camera.editor.keys.editor.jump_backward");
     public static final IKey CAMERA_EDITOR_KEYS_EDITOR_JUMP_FORWARD = L10n.lang("bbs.ui.camera.editor.keys.editor.jump_forward");
@@ -892,6 +893,7 @@ public class UIKeys
     public static final IKey KEYFRAMES_CONTEXT_SHAPE = L10n.lang("bbs.ui.keyframes.context.shape");
     public static final IKey KEYFRAMES_CONTEXT_SIMPLIFY = L10n.lang("bbs.ui.keyframes.context.simplify");
     public static final IKey KEYFRAMES_CONTEXT_SPREAD = L10n.lang("bbs.ui.keyframes.context.spread");
+    public static final IKey KEYFRAMES_ENABLED = L10n.lang("bbs.ui.keyframes.enabled");
     public static final IKey KEYFRAMES_FORCED_DURATION = L10n.lang("bbs.ui.keyframes.forced_duration");
     public static final IKey KEYFRAMES_KEYS_CATEGORY = L10n.lang("bbs.ui.keyframes.keys.category");
     public static final IKey KEYFRAMES_KEYS_DESELECT = L10n.lang("bbs.ui.keyframes.keys.deselect");
