@@ -504,6 +504,7 @@
 	"bbs.ui.camera.panels.placement.rotation-hint": "Rotation around the center of the anchor point",
 	"bbs.ui.camera.panels.placement.scale": "Scale",
 	"bbs.ui.camera.panels.placement.scale-shift": "Hold Shift to change individual axis",
+	"bbs.ui.camera.panels.placement.uniform-scale": "Uniform scale",
 	"bbs.ui.camera.panels.placement.title": "Placement",
 	"bbs.ui.camera.panels.point": "Point",
 	"bbs.ui.camera.panels.points.context.add": "Add a point",

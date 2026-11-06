@@ -167,6 +167,7 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_PLACEMENT_ROTATION_HINT = L10n.lang("bbs.ui.camera.panels.placement.rotation-hint");
     public static final IKey CAMERA_PANELS_PLACEMENT_SCALE = L10n.lang("bbs.ui.camera.panels.placement.scale");
     public static final IKey CAMERA_PANELS_PLACEMENT_SCALE_SHIFT = L10n.lang("bbs.ui.camera.panels.placement.scale-shift");
+    public static final IKey CAMERA_PANELS_PLACEMENT_UNIFORM_SCALE = L10n.lang("bbs.ui.camera.panels.placement.uniform-scale");
     public static final IKey CAMERA_PANELS_POINT = L10n.lang("bbs.ui.camera.panels.point");
     public static final IKey CAMERA_PANELS_POINTS_CONTEXT_ADD = L10n.lang("bbs.ui.camera.panels.points.context.add");
     public static final IKey CAMERA_PANELS_POINTS_CONTEXT_MOVE_BACK = L10n.lang("bbs.ui.camera.panels.points.context.move_back");

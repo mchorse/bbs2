@@ -504,6 +504,7 @@
 	"bbs.ui.camera.panels.placement.rotation-hint": "Вращение вокруг якоря",
 	"bbs.ui.camera.panels.placement.scale": "Масштаб",
 	"bbs.ui.camera.panels.placement.scale-shift": "С зажатым Shift меняется только одна ось",
+	"bbs.ui.camera.panels.placement.uniform-scale": "Равномерный масштаб",
 	"bbs.ui.camera.panels.placement.title": "Размещение",
 	"bbs.ui.camera.panels.point": "Точка",
 	"bbs.ui.camera.panels.points.context.add": "Добавить точку",
