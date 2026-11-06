@@ -1,7 +1,7 @@
 package mchorse.bbs_mod.film;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import mchorse.bbs_mod.camera.clips.misc.FilterClip.FilterPass;
+import mchorse.bbs_mod.camera.clips.misc.Filter;
 import mchorse.bbs_mod.graphics.Framebuffer;
 import mchorse.bbs_mod.graphics.RenderState;
 import mchorse.bbs_mod.graphics.texture.Texture;
@@ -25,7 +25,7 @@ public class FilmPostProcessingRenderer
     private Framebuffer first;
     private Framebuffer second;
 
-    public void render(List<FilterPass> filters, net.minecraft.client.gl.Framebuffer target, ShaderProgram shader, float tanHalfFov)
+    public void render(List<Filter.Pass> filters, net.minecraft.client.gl.Framebuffer target, ShaderProgram shader, float tanHalfFov)
     {
         if (filters.isEmpty() || shader == null || target.textureWidth <= 0 || target.textureHeight <= 0)
         {
@@ -42,7 +42,7 @@ public class FilmPostProcessingRenderer
             Framebuffer source = this.first;
             Framebuffer destination = this.second;
 
-            for (FilterPass filter : filters)
+            for (Filter.Pass filter : filters)
             {
                 destination.apply();
                 RenderSystem.setShader(() -> shader);

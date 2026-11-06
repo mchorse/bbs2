@@ -80,7 +80,7 @@ public class VideoClientClip extends VideoClip
         this.video.update(null, this.placement.get(), color, this.fullscreen.get(), this.smooth.get());
         this.video.updateVideo(link, seconds);
 
-        Overlay.get(context).add(this.video);
+        Overlay.add(context, this.video);
     }
 
     @Override
