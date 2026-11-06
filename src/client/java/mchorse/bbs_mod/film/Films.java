@@ -15,6 +15,9 @@ import mchorse.bbs_mod.morphing.Morph;
 import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.ui.ContentType;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.dashboard.UIDashboard;
+import mchorse.bbs_mod.ui.film.UIFilmPanel;
+import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.CollectionUtils;
@@ -33,6 +36,7 @@ import java.util.Map;
 public class Films
 {
     private List<BaseFilmController> controllers = new ArrayList<BaseFilmController>();
+    private List<FrozenFilmController> frozen = new ArrayList<FrozenFilmController>();
     private Recorder recorder;
 
     private String stopVideoRecordingWhenFilmFinishedId;
@@ -235,6 +239,66 @@ public class Films
         return null;
     }
 
+    public boolean isFrozen(String filmId)
+    {
+        return this.getFrozen(filmId) != null;
+    }
+
+    public void toggleFrozen(Film film, int tick)
+    {
+        FrozenFilmController controller = this.getFrozen(film.getId());
+
+        if (controller != null)
+        {
+            this.frozen.remove(controller);
+        }
+        else
+        {
+            this.frozen.add(FrozenFilmController.snapshot(film, tick));
+        }
+    }
+
+    public void refreshFrozen(Film film, int tick)
+    {
+        for (int i = 0; i < this.frozen.size(); i++)
+        {
+            if (this.frozen.get(i).film.getId().equals(film.getId()))
+            {
+                this.frozen.set(i, FrozenFilmController.snapshot(film, tick));
+
+                return;
+            }
+        }
+    }
+
+    private FrozenFilmController getFrozen(String filmId)
+    {
+        for (FrozenFilmController controller : this.frozen)
+        {
+            if (controller.film.getId().equals(filmId))
+            {
+                return controller;
+            }
+        }
+
+        return null;
+    }
+
+    private boolean isFrozenHidden(FrozenFilmController controller)
+    {
+        String filmId = controller.film.getId();
+
+        if (this.has(filmId))
+        {
+            return true;
+        }
+
+        return UIScreen.getCurrentMenu() instanceof UIDashboard dashboard
+            && dashboard.getPanels().panel instanceof UIFilmPanel panel
+            && panel.getData() != null
+            && panel.getData().getId().equals(filmId);
+    }
+
     public void updateActors(String filmId, Map<String, Integer> actors)
     {
         this.actors.put(filmId, actors);
@@ -248,6 +312,11 @@ public class Films
         }
 
         for (BaseFilmController controller : this.controllers)
+        {
+            controller.startRenderFrame(transition);
+        }
+
+        for (FrozenFilmController controller : this.frozen)
         {
             controller.startRenderFrame(transition);
         }
@@ -301,6 +370,14 @@ public class Films
         for (BaseFilmController controller : this.controllers)
         {
             controller.render(context);
+        }
+
+        for (FrozenFilmController controller : this.frozen)
+        {
+            if (!this.isFrozenHidden(controller))
+            {
+                controller.render(context);
+            }
         }
 
         if (this.recorder != null)
@@ -365,6 +442,7 @@ public class Films
     public void reset()
     {
         controllers.clear();
+        frozen.clear();
 
         recorder = null;
         stopVideoRecordingWhenFilmFinishedId = null;

@@ -26,6 +26,7 @@ import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.events.UITrackpadDragEndEvent;
 import mchorse.bbs_mod.ui.framework.elements.events.UITrackpadDragStartEvent;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.editors.KeyframeValueEditors;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIColorKeyframeGraph;
@@ -471,6 +472,55 @@ public class UIKeyframes extends UIElement
 
             sheet.channel.postNotify();
         }
+    }
+
+    /**
+     * Open the quick value editor of the double-clicked keyframe. Every edit goes to all
+     * selected keyframes of the same type: numbers and shape keys shift by the edit's
+     * difference, booleans invert, other values are replaced.
+     */
+    private void openValueEditor(Keyframe keyframe)
+    {
+        UIKeyframeSheet sheet = this.currentGraph.getSheet(keyframe);
+
+        if (sheet == null || !KeyframeValueEditors.has(sheet.channel.getFactory()))
+        {
+            return;
+        }
+
+        KeyframeValueEditors.open(this.getContext(), sheet, keyframe.getValue(), (value) -> this.setSelectedValue(keyframe, value));
+    }
+
+    private void setSelectedValue(Keyframe keyframe, Object value)
+    {
+        List<UIKeyframeSheet> sheets = this.getValueSheets(keyframe.getFactory());
+
+        for (UIKeyframeSheet sheet : sheets)
+        {
+            sheet.channel.preNotify();
+        }
+
+        this.currentGraph.setValue(keyframe, value, false);
+
+        for (UIKeyframeSheet sheet : sheets)
+        {
+            sheet.channel.postNotify();
+        }
+    }
+
+    private List<UIKeyframeSheet> getValueSheets(IKeyframeFactory factory)
+    {
+        List<UIKeyframeSheet> sheets = new ArrayList<>();
+
+        for (UIKeyframeSheet sheet : this.currentGraph.getSheets())
+        {
+            if (sheet.channel.getFactory() == factory && !sheet.selection.getSelected().isEmpty())
+            {
+                sheets.add(sheet);
+            }
+        }
+
+        return sheets;
     }
 
     public void setLabelsWidth(int labelsWidth)
@@ -2039,13 +2089,21 @@ public class UIKeyframes extends UIElement
             this.submitKeyframes();
             this.currentGraph.pickSelected();
         }
-        else if (this.dragging == 0 && this.draggingData != null && this.draggingData.b != KeyframeType.SUMMARY && this.clickCallback != null)
+        else if (this.dragging == 0 && this.draggingData != null && this.draggingData.b != KeyframeType.SUMMARY)
         {
             /* A keyframe was pressed and released without moving (dragging only
              * leaves 0 once the mouse passes the move threshold): a plain click.
              * Summary presses stay out: they stand for a whole group, not the
              * single representative keyframe the callback would receive. */
-            this.clickCallback.accept(this.draggingData.a);
+            if (this.clickCallback != null)
+            {
+                this.clickCallback.accept(this.draggingData.a);
+            }
+
+            if (this.draggingData.b == KeyframeType.REGULAR && context.isDoubleClick() && !Window.isShiftPressed())
+            {
+                this.openValueEditor(this.draggingData.a);
+            }
         }
 
         this.navigating = false;
