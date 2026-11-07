@@ -13,7 +13,7 @@ public class CustomVertexConsumerProvider implements VertexConsumerProvider
 {
     private static Consumer<RenderLayer> runnables;
 
-    private final VertexConsumerProvider.Immediate delegate;
+    private VertexConsumerProvider.Immediate delegate;
     private Function<VertexConsumer, VertexConsumer> substitute;
     private boolean ui;
 
@@ -36,6 +36,11 @@ public class CustomVertexConsumerProvider implements VertexConsumerProvider
     }
 
     public CustomVertexConsumerProvider(VertexConsumerProvider.Immediate delegate)
+    {
+        this.delegate = delegate;
+    }
+
+    public void setDelegate(VertexConsumerProvider.Immediate delegate)
     {
         this.delegate = delegate;
     }

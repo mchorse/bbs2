@@ -36,6 +36,7 @@ import mchorse.bbs_mod.forms.renderers.VanillaParticleFormRenderer;
 import mchorse.bbs_mod.forms.renderers.VideoFormRenderer;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.VertexConsumerProvider;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -89,9 +90,18 @@ public class FormUtilsClient
 
     public static CustomVertexConsumerProvider getProvider()
     {
+        /* Do not cache the entity buffer source: Iris returns its batched source only during
+         * world rendering. Outside of an entity render group (UI), it draws layers in random
+         * order, so overlay layers (e.g. villager clothing) end up under the base layer. */
+        VertexConsumerProvider.Immediate consumers = MinecraftClient.getInstance().getBufferBuilders().getEntityVertexConsumers();
+
         if (customVertexConsumerProvider == null)
         {
-            customVertexConsumerProvider = new CustomVertexConsumerProvider(MinecraftClient.getInstance().getBufferBuilders().getEntityVertexConsumers());
+            customVertexConsumerProvider = new CustomVertexConsumerProvider(consumers);
+        }
+        else
+        {
+            customVertexConsumerProvider.setDelegate(consumers);
         }
 
         return customVertexConsumerProvider;
