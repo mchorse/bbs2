@@ -17,6 +17,7 @@ public class BBSShaders
     private static ShaderProgram model;
     private static ShaderProgram multiLink;
     private static ShaderProgram subtitles;
+    private static ShaderProgram sdfText;
     private static ShaderProgram selection;
     private static ShaderProgram filmColor;
     private static ShaderProgram filmDownsample;
@@ -41,6 +42,7 @@ public class BBSShaders
 
         if (model != null) model.close();
         if (subtitles != null) subtitles.close();
+        if (sdfText != null) sdfText.close();
         if (selection != null) selection.close();
         if (filmColor != null) filmColor.close();
         filmColor = null;
@@ -65,6 +67,7 @@ public class BBSShaders
             model = new ShaderProgram(factory, "model", VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
             multiLink = new ShaderProgram(factory, "multilink", VertexFormats.POSITION_TEXTURE_COLOR);
             subtitles = new ShaderProgram(factory, "subtitles", VertexFormats.POSITION_TEXTURE_COLOR);
+            sdfText = new ShaderProgram(factory, "sdf_text", VertexFormats.POSITION_TEXTURE_COLOR);
             selection = new ShaderProgram(factory, "selection", VertexFormats.POSITION_TEXTURE_COLOR);
             filmColor = new ShaderProgram(factory, "film_color", VertexFormats.POSITION_TEXTURE);
             filmDownsample = new ShaderProgram(factory, "film_downsample", VertexFormats.POSITION_TEXTURE);
@@ -97,6 +100,11 @@ public class BBSShaders
     public static ShaderProgram getSubtitlesProgram()
     {
         return subtitles;
+    }
+
+    public static ShaderProgram getSDFTextProgram()
+    {
+        return sdfText;
     }
 
     public static ShaderProgram getSelectionProgram()
