@@ -111,9 +111,9 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_CURVE_BUILT_IN = L10n.lang("bbs.ui.camera.panels.curve.built_in");
     public static final IKey CAMERA_PANELS_CURVE_REMOVE = L10n.lang("bbs.ui.camera.panels.curve.remove");
     public static final IKey CAMERA_PANELS_CURVE_SHADER_BACK = L10n.lang("bbs.ui.camera.panels.curve.shader.back");
-    public static final IKey CAMERA_PANELS_CURVE_SHADER_LEGACY = L10n.lang("bbs.ui.camera.panels.curve.shader.legacy");
     public static final IKey CAMERA_PANELS_CURVE_SHADER_OFF = L10n.lang("bbs.ui.camera.panels.curve.shader.off");
     public static final IKey CAMERA_PANELS_CURVE_SHADER_ON = L10n.lang("bbs.ui.camera.panels.curve.shader.on");
+    public static final IKey CAMERA_PANELS_CURVE_SHADER_OTHER = L10n.lang("bbs.ui.camera.panels.curve.shader.other");
     public static final IKey CAMERA_PANELS_CURVE_SHADER_PROFILE = L10n.lang("bbs.ui.camera.panels.curve.shader.profile");
     public static final IKey CAMERA_PANELS_CURVE_SHADER_PROFILE_CUSTOM = L10n.lang("bbs.ui.camera.panels.curve.shader.profile_custom");
     public static final IKey CAMERA_PANELS_CURVE_SHADER_TITLE = L10n.lang("bbs.ui.camera.panels.curve.shader.title");
@@ -156,7 +156,6 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_MOVEMENT = L10n.lang("bbs.ui.camera.panels.movement");
     public static final IKey CAMERA_PANELS_OFFSET = L10n.lang("bbs.ui.camera.panels.offset");
     public static final IKey CAMERA_PANELS_PATH_POINTS = L10n.lang("bbs.ui.camera.panels.path_points");
-    public static final IKey CAMERA_PANELS_PICK_KEY = L10n.lang("bbs.ui.camera.panels.pick_key");
     public static final IKey CAMERA_PANELS_PITCH = L10n.lang("bbs.ui.camera.panels.pitch");
     public static final IKey CAMERA_PANELS_PLACEMENT = L10n.lang("bbs.ui.camera.panels.placement.title");
     public static final IKey CAMERA_PANELS_PLACEMENT_ANCHOR = L10n.lang("bbs.ui.camera.panels.placement.anchor");
