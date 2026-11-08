@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.settings.values.core;
 
 import mchorse.bbs_mod.camera.data.Placement;
+import mchorse.bbs_mod.data.types.BaseType;
+import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 
 public class ValuePlacement extends ValueGroup
@@ -14,6 +16,7 @@ public class ValuePlacement extends ValueGroup
     public final ValueFloat scaleX;
     public final ValueFloat scaleY;
     public final ValueFloat rotation;
+    public final ValueBoolean uniformScale;
 
     private final Placement placement = new Placement();
 
@@ -30,6 +33,7 @@ public class ValuePlacement extends ValueGroup
         this.scaleX = new ValueFloat("scaleX", value.scaleX);
         this.scaleY = new ValueFloat("scaleY", value.scaleY);
         this.rotation = new ValueFloat("rotation", value.rotation);
+        this.uniformScale = new ValueBoolean("uniformScale", true);
 
         this.add(this.windowX);
         this.add(this.windowY);
@@ -40,6 +44,7 @@ public class ValuePlacement extends ValueGroup
         this.add(this.scaleX);
         this.add(this.scaleY);
         this.add(this.rotation);
+        this.add(this.uniformScale);
     }
 
     public Placement get()
@@ -51,7 +56,7 @@ public class ValuePlacement extends ValueGroup
         this.placement.offsetX = this.offsetX.get();
         this.placement.offsetY = this.offsetY.get();
         this.placement.scaleX = this.scaleX.get();
-        this.placement.scaleY = this.scaleY.get();
+        this.placement.scaleY = this.uniformScale.get() ? this.placement.scaleX : this.scaleY.get();
         this.placement.rotation = this.rotation.get();
 
         return this.placement;
@@ -66,9 +71,21 @@ public class ValuePlacement extends ValueGroup
         this.placement.offsetX = this.offsetX.evaluateAt(tick);
         this.placement.offsetY = this.offsetY.evaluateAt(tick);
         this.placement.scaleX = this.scaleX.evaluateAt(tick);
-        this.placement.scaleY = this.scaleY.evaluateAt(tick);
+        this.placement.scaleY = this.uniformScale.evaluateAt(tick) ? this.placement.scaleX : this.scaleY.evaluateAt(tick);
         this.placement.rotation = this.rotation.evaluateAt(tick);
 
         return this.placement;
+    }
+
+    @Override
+    public void fromData(BaseType data)
+    {
+        super.fromData(data);
+
+        if (BaseType.isMap(data) && !data.asMap().has(this.uniformScale.getId()))
+        {
+            /* Data from before the toggle existed: keep separate axes only where they differ */
+            this.uniformScale.fromData(this.uniformScale.getFactory().toData(this.scaleX.equals(this.scaleY)));
+        }
     }
 }

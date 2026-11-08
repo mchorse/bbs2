@@ -27,6 +27,7 @@ public class UIShaderOptionCell extends UIElement
 
     private String label = "";
     private String value = "";
+    private String define = "";
     private boolean added;
     private boolean hover;
 
@@ -71,6 +72,13 @@ public class UIShaderOptionCell extends UIElement
     public UIShaderOptionCell value(String value)
     {
         this.value = value == null ? "" : value;
+
+        return this;
+    }
+
+    public UIShaderOptionCell define(String define)
+    {
+        this.define = define == null ? "" : define;
 
         return this;
     }
@@ -193,6 +201,16 @@ public class UIShaderOptionCell extends UIElement
             valueWidth = font.getWidth(arrow) + LABEL_PADDING;
 
             batcher.text(arrow, a.ex() - LABEL_PADDING - font.getWidth(arrow), textY, Colors.WHITE, true);
+        }
+
+        if (!this.define.isEmpty())
+        {
+            int defineWidth = font.getWidth(this.define);
+            int dx = a.ex() - valueWidth - LABEL_PADDING - defineWidth;
+
+            batcher.text(this.define, dx, textY, Colors.setA(Colors.WHITE, 0.6F), true);
+
+            valueWidth += defineWidth + LABEL_PADDING;
         }
 
         int labelWidth = a.w - LABEL_PADDING * 2 - valueWidth;

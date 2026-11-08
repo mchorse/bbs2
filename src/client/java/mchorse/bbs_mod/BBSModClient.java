@@ -26,6 +26,7 @@ import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.Films;
 import mchorse.bbs_mod.film.Recorder;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.fonts.FontManager;
 import mchorse.bbs_mod.forms.FormCategories;
 import mchorse.bbs_mod.forms.categories.UserFormCategory;
 import mchorse.bbs_mod.forms.forms.Form;
@@ -107,6 +108,7 @@ public class BBSModClient implements ClientModInitializer
     private static FramebufferManager framebuffers;
     private static SoundManager sounds;
     private static VideoManager videos;
+    private static FontManager fonts;
     private static L10n l10n;
 
     private static ModelManager models;
@@ -195,6 +197,11 @@ public class BBSModClient implements ClientModInitializer
     public static VideoManager getVideos()
     {
         return videos;
+    }
+
+    public static FontManager getFonts()
+    {
+        return fonts;
     }
 
     public static EntitySelectors getSelectors()
@@ -411,6 +418,7 @@ public class BBSModClient implements ClientModInitializer
         framebuffers = new FramebufferManager();
         sounds = new SoundManager(provider);
         videos = new VideoManager();
+        fonts = new FontManager();
         l10n = new L10n();
         l10n.register((lang) -> Collections.singletonList(Link.assets("strings/" + lang + ".json")));
         l10n.reload();
@@ -579,6 +587,7 @@ public class BBSModClient implements ClientModInitializer
         {
             CoreShaderOpacity.reloadIfRequested(client);
             videos.update();
+            fonts.update();
             BBSRendering.startTick();
         });
 

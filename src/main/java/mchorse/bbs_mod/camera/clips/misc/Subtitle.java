@@ -18,6 +18,9 @@ public class Subtitle implements Overlay
     public int lineHeight;
     public int maxWidth;
 
+    public Link font;
+    public int fontSize;
+
     public Link image;
     public boolean imageRight;
     public float imageScale;
@@ -42,6 +45,12 @@ public class Subtitle implements Overlay
     {
         this.lineHeight = lineHeight;
         this.maxWidth = maxWidth;
+    }
+
+    public void updateFont(Link font, int fontSize)
+    {
+        this.font = font;
+        this.fontSize = fontSize;
     }
 
     public void updateImage(Link image, boolean imageRight, float imageScale)

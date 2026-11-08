@@ -2,6 +2,8 @@ package mchorse.bbs_mod.ui.utils.resizers.layout;
 
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.Scroll;
+import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.resizers.AutomaticResizer;
 import mchorse.bbs_mod.ui.utils.resizers.ChildResizer;
 import mchorse.bbs_mod.ui.utils.resizers.IResizer;
@@ -141,6 +143,18 @@ public class GridResizer extends AutomaticResizer
             this.i ++;
 
             area.set(x, y, w, h);
+        }
+    }
+
+    @Override
+    public void postApply(Area area)
+    {
+        Scroll scroll = this.parent.area.scroll;
+
+        if (scroll != null && scroll.direction == ScrollDirection.VERTICAL)
+        {
+            scroll.scrollSize = this.y + this.h + this.padding * 2;
+            scroll.clamp();
         }
     }
 

@@ -14,6 +14,7 @@ import net.minecraft.nbt.StringNbtReader;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.crash.CrashException;
 
 import java.util.Objects;
 
@@ -25,16 +26,33 @@ public class EntitySelector implements IMapSerializable
     public String name = "";
     public NbtCompound nbt;
 
+    public static NbtCompound writeNbt(LivingEntity mcEntity)
+    {
+        try
+        {
+            return mcEntity.writeNbt(new NbtCompound());
+        }
+        catch (CrashException e)
+        {
+            /* Vanilla never saves entities on the client, so other mods' entities
+             * can fail here because of server-only state */
+            return null;
+        }
+    }
+
+    public boolean matchesType(LivingEntity mcEntity)
+    {
+        return this.enabled && Registries.ENTITY_TYPE.getId(mcEntity.getType()).equals(this.entity);
+    }
+
+    public boolean usesNbt(LivingEntity mcEntity)
+    {
+        return this.nbt != null && this.matchesType(mcEntity);
+    }
+
     public boolean matches(LivingEntity mcEntity)
     {
-        if (!this.enabled)
-        {
-            return false;
-        }
-
-        Identifier id = Registries.ENTITY_TYPE.getId(mcEntity.getType());
-
-        if (!id.equals(this.entity))
+        if (!this.matchesType(mcEntity))
         {
             return false;
         }
@@ -43,9 +61,9 @@ public class EntitySelector implements IMapSerializable
 
         if (this.nbt != null)
         {
-            NbtCompound entityCompound = mcEntity.writeNbt(new NbtCompound());
+            NbtCompound entityCompound = writeNbt(mcEntity);
 
-            if (!this.compare(this.nbt, entityCompound))
+            if (entityCompound == null || !this.compare(this.nbt, entityCompound))
             {
                 return false;
             }
