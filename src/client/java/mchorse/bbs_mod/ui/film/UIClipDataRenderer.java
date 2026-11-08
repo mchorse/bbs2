@@ -12,6 +12,8 @@ import mchorse.bbs_mod.camera.clips.misc.Subtitle;
 import mchorse.bbs_mod.camera.clips.misc.Video;
 import mchorse.bbs_mod.camera.data.Placement;
 import mchorse.bbs_mod.client.BBSShaders;
+import mchorse.bbs_mod.fonts.IFont;
+import mchorse.bbs_mod.fonts.VanillaFont;
 import mchorse.bbs_mod.graphics.Framebuffer;
 import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.texture.Texture;
@@ -19,7 +21,6 @@ import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.graphics.texture.TextureWrap;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
-import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -45,7 +46,7 @@ public class UIClipDataRenderer
         {
             Texture texture = BBSModClient.getTextures().createTexture(Link.bbs("test"));
 
-            texture.setFilter(TextureFilter.NEAREST);
+            texture.setFilter(TextureFilter.LINEAR);
             texture.setWrap(TextureWrap.CLAMP_TO_EDGE);
 
             f.deleteTextures();
@@ -99,7 +100,6 @@ public class UIClipDataRenderer
         Supplier<ShaderProgram> supplier = null;
         Framebuffer framebuffer = null;
         Texture subtitleTexture = null;
-        FontRenderer font = null;
         List<Filter.Pass> passes = new ArrayList<>();
 
         for (Overlay overlay : overlays)
@@ -136,10 +136,9 @@ public class UIClipDataRenderer
                     supplier = () -> current;
                     framebuffer = getTextFramebuffer();
                     subtitleTexture = framebuffer.getMainTexture();
-                    font = Batcher2D.getDefaultTextRenderer();
                 }
 
-                renderSubtitle(stack, batcher, subtitle, fb, framebuffer, subtitleTexture, font, blur, textureSize, supplier, width, height);
+                renderSubtitle(stack, batcher, subtitle, fb, framebuffer, subtitleTexture, blur, textureSize, supplier, width, height);
             }
         }
 
@@ -206,7 +205,7 @@ public class UIClipDataRenderer
         texture.setFilter(filter);
     }
 
-    private static void renderSubtitle(MatrixStack stack, Batcher2D batcher, Subtitle subtitle, net.minecraft.client.shader.Framebuffer fb, Framebuffer framebuffer, Texture texture, FontRenderer font, Uniform blur, Uniform textureSize, Supplier<ShaderProgram> supplier, float width, float height)
+    private static void renderSubtitle(MatrixStack stack, Batcher2D batcher, Subtitle subtitle, net.minecraft.client.shader.Framebuffer fb, Framebuffer framebuffer, Texture texture, Uniform blur, Uniform textureSize, Supplier<ShaderProgram> supplier, float width, float height)
     {
         subtitle.box.unitWidth = 0F;
 
@@ -218,9 +217,11 @@ public class UIClipDataRenderer
             return;
         }
 
+        IFont font = new VanillaFont(Batcher2D.getDefaultTextRenderer());
+        float lineHeight = subtitle.lineHeight > 0 ? subtitle.lineHeight : font.getLineHeight();
         String label = StringUtils.processColoredText(subtitle.label);
-        int w = 0;
-        int h = 0;
+        float w = 0;
+        float h = 0;
         float x = width * placement.windowX + placement.offsetX;
         float y = height * placement.windowY + placement.offsetY;
         int subColor = subtitle.color;
@@ -232,7 +233,7 @@ public class UIClipDataRenderer
             w = Math.max(w, font.getWidth(string.trim()));
         }
 
-        h = (strings.size() - 1) * subtitle.lineHeight + font.getHeight();
+        h = (strings.size() - 1) * lineHeight + font.getHeight();
 
         Texture imgTex = null;
         float gap = 6F;
@@ -245,8 +246,7 @@ public class UIClipDataRenderer
 
             if (imgTex != BBSModClient.getTextures().getError())
             {
-                int base = subtitle.lineHeight > 0 ? subtitle.lineHeight : font.getHeight();
-                imgH = base * subtitle.imageScale;
+                imgH = lineHeight * subtitle.imageScale;
                 if (imgH <= 0) imgH = 0;
                 if (imgTex.height > 0)
                 {
@@ -260,8 +260,10 @@ public class UIClipDataRenderer
 
         float overlayWidth = (contentW + 10) * placement.scaleX;
         float overlayHeight = (contentH + 10) * placement.scaleY;
-        int fw = Math.max(1, (int) Math.ceil(overlayWidth));
-        int fh = Math.max(1, (int) Math.ceil(overlayHeight));
+        /* Overlay units are 1080p frame pixels, so the buffer must be scaled to the real frame resolution */
+        float pixels = fb.framebufferTextureHeight / height;
+        int fw = Math.max(1, (int) Math.ceil(overlayWidth * pixels));
+        int fh = Math.max(1, (int) Math.ceil(overlayHeight * pixels));
 
         RenderSystem.setProjectionMatrix(new Matrix4f().ortho(0, contentW + 10, 0, contentH + 10, -100, 100), VertexSorter.BY_Z);
 
@@ -298,11 +300,14 @@ public class UIClipDataRenderer
         {
             string = string.trim();
 
-            int xx = (int) (textLeft + (textAreaW - font.getWidth(string)) / 2F);
-            batcher.text(string, xx, (int) yy, Colors.setA(subColor, 1F), subtitle.textShadow);
+            float xx = textLeft + (textAreaW - font.getWidth(string)) / 2F;
 
-            yy += subtitle.lineHeight;
+            font.draw(batcher, string, xx, yy, Colors.setA(subColor, 1F), subtitle.textShadow);
+
+            yy += lineHeight;
         }
+
+        batcher.flush();
 
         fb.bindFramebuffer(true);
 
@@ -316,7 +321,7 @@ public class UIClipDataRenderer
 
         if (blur != null)
         {
-            blur.set(subtitle.shadow, subtitle.shadowOpaque ? 1F : 0F);
+            blur.set(subtitle.shadow * pixels, subtitle.shadowOpaque ? 1F : 0F);
         }
 
         if (textureSize != null)

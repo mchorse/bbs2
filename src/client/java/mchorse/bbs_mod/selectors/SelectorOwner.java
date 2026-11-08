@@ -63,19 +63,7 @@ public class SelectorOwner
         {
             this.nbtCheck = 10;
 
-            Set<String> keys = createWhitelist();
-            NBTTagCompound compound = this.mcEntity.writeToNBT(new NBTTagCompound());
-            NBTTagCompound newCompound = new NBTTagCompound();
-
-            for (String key : keys)
-            {
-                NBTBase element = compound.getTag(key);
-
-                if (element != null)
-                {
-                    newCompound.setTag(key, element);
-                }
-            }
+            NBTTagCompound newCompound = selectors.usesNbt(this.mcEntity) ? this.createNbtSnapshot() : null;
 
             if (!Objects.equals(newCompound, this.lastNbt))
             {
@@ -107,6 +95,30 @@ public class SelectorOwner
         }
 
         this.nbtCheck -= 1;
+    }
+
+    private NBTTagCompound createNbtSnapshot()
+    {
+        NBTTagCompound compound = EntitySelector.writeNbt(this.mcEntity);
+
+        if (compound == null)
+        {
+            return null;
+        }
+
+        NBTTagCompound snapshot = new NBTTagCompound();
+
+        for (String key : this.createWhitelist())
+        {
+            NBTBase element = compound.getTag(key);
+
+            if (element != null)
+            {
+                snapshot.setTag(key, element);
+            }
+        }
+
+        return snapshot;
     }
 
     private Set<String> createWhitelist()

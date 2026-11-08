@@ -14,15 +14,12 @@ import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.clips.shader.UIShaderOptionPicker;
 import mchorse.bbs_mod.ui.film.utils.FilmBindings;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
-import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
-import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
-import mchorse.bbs_mod.ui.utils.Label;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
@@ -34,7 +31,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 
 public class UICurveClip extends UIClip<CurveClip>
 {
@@ -64,33 +60,6 @@ public class UICurveClip extends UIClip<CurveClip>
         }
 
         return IKey.constant(id);
-    }
-
-    public static void offerCurveKeys(UIContext context, List<String> existing, Consumer<String> callback)
-    {
-        List<Label<String>> list = new ArrayList<>();
-
-        for (ShaderCurves.ShaderVariable value : ShaderCurves.variableMap.values())
-        {
-            String id = CurveClip.SHADER_CURVES_PREFIX + value.name;
-
-            if (!existing.contains(id))
-            {
-                list.add(new Label<>(curveLabel(id), id));
-            }
-        }
-
-        for (String id : BUILT_IN_CURVES)
-        {
-            if (!existing.contains(id))
-            {
-                list.add(new Label<>(curveLabel(id), id));
-            }
-        }
-
-        UISearchListContextMenu<String> menu = new UISearchListContextMenu<>(UIKeys.CAMERA_PANELS_PICK_KEY, list, (label) -> callback.accept(label.value));
-
-        context.replaceContextMenu(menu);
     }
 
     /**
@@ -144,9 +113,8 @@ public class UICurveClip extends UIClip<CurveClip>
     {
         ShaderMenu menu = BBSRendering.buildShaderMenu();
         Map<String, String> languageMap = BBSRendering.getShadersRawLanguageMap(BBSModClient.getLanguageKey());
-        Runnable openLegacy = () -> offerCurveKeys(this.getContext(), this.currentCurveIds(), this::addCurveById);
 
-        UIShaderOptionPicker picker = new UIShaderOptionPicker(menu, languageMap, new HashSet<>(this.currentCurveIds()), this::addCurveById, openLegacy);
+        UIShaderOptionPicker picker = new UIShaderOptionPicker(menu, languageMap, new HashSet<>(this.currentCurveIds()), this::addCurveById);
 
         UIOverlay.addOverlay(this.getContext(), picker, picker.preferredWidth(), picker.preferredHeight());
     }

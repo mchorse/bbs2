@@ -13,6 +13,7 @@ import net.minecraft.nbt.JsonToNBT;
 import net.minecraft.entity.EntityList;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.ReportedException;
 
 import java.util.Objects;
 
@@ -24,14 +25,33 @@ public class EntitySelector implements IMapSerializable
     public String name = "";
     public NBTTagCompound nbt;
 
+    public static NBTTagCompound writeNbt(EntityLivingBase mcEntity)
+    {
+        try
+        {
+            return mcEntity.writeToNBT(new NBTTagCompound());
+        }
+        catch (ReportedException e)
+        {
+            /* Vanilla never saves entities on the client, so other mods' entities
+             * can fail here because of server-only state */
+            return null;
+        }
+    }
+
+    public boolean matchesType(EntityLivingBase mcEntity)
+    {
+        return this.enabled && EntityList.isMatchingName(mcEntity, this.entity);
+    }
+
+    public boolean usesNbt(EntityLivingBase mcEntity)
+    {
+        return this.nbt != null && this.matchesType(mcEntity);
+    }
+
     public boolean matches(EntityLivingBase mcEntity)
     {
-        if (!this.enabled)
-        {
-            return false;
-        }
-
-        if (!EntityList.isMatchingName(mcEntity, this.entity))
+        if (!this.matchesType(mcEntity))
         {
             return false;
         }
@@ -40,9 +60,9 @@ public class EntitySelector implements IMapSerializable
 
         if (this.nbt != null)
         {
-            NBTTagCompound entityCompound = mcEntity.writeToNBT(new NBTTagCompound());
+            NBTTagCompound entityCompound = writeNbt(mcEntity);
 
-            if (!this.compare(this.nbt, entityCompound))
+            if (entityCompound == null || !this.compare(this.nbt, entityCompound))
             {
                 return false;
             }
