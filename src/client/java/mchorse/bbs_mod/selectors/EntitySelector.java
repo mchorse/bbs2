@@ -23,16 +23,19 @@ public class EntitySelector implements IMapSerializable
     public String name = "";
     public CompoundTag nbt;
 
+    public boolean matchesType(LivingEntity mcEntity)
+    {
+        return this.enabled && BuiltInRegistries.ENTITY_TYPE.getKey(mcEntity.getType()).equals(this.entity);
+    }
+
+    public boolean usesNbt(LivingEntity mcEntity)
+    {
+        return this.nbt != null && this.matchesType(mcEntity);
+    }
+
     public boolean matches(LivingEntity mcEntity)
     {
-        if (!this.enabled)
-        {
-            return false;
-        }
-
-        Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(mcEntity.getType());
-
-        if (!id.equals(this.entity))
+        if (!this.matchesType(mcEntity))
         {
             return false;
         }

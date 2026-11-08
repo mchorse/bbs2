@@ -10,8 +10,11 @@ import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.utils.FilmBindings;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
+import mchorse.bbs_mod.ui.framework.tooltips.ITooltip;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
@@ -28,10 +31,14 @@ public class UIPlacement
     public UITrackpad scaleX;
     public UITrackpad scaleY;
     public UITrackpad rotation;
+    public UIToggle uniformScale;
 
     private final IUIClipsDelegate editor;
     private final ValuePlacement value;
     private final Placement defaultPlacement;
+    private final UIElement scaleRow;
+    private final ITooltip scaleTooltip;
+    private boolean uniform;
 
     public static boolean isChained()
     {
@@ -54,7 +61,12 @@ public class UIPlacement
             set(editor, p.offsetX, before.offsetX, after.offsetX);
             set(editor, p.offsetY, before.offsetY, after.offsetY);
             set(editor, p.scaleX, before.scaleX, after.scaleX);
-            set(editor, p.scaleY, before.scaleY, after.scaleY);
+
+            if (!p.uniformScale.get())
+            {
+                set(editor, p.scaleY, before.scaleY, after.scaleY);
+            }
+
             set(editor, p.rotation, before.rotation, after.rotation);
         }));
     }
@@ -82,7 +94,11 @@ public class UIPlacement
             after.windowY = after.anchorY = y;
             commit(this.editor, this.value, before, after);
         });
-        this.grid.add(new UIRenderable((context) -> this.updateGrid()));
+        this.grid.add(new UIRenderable((context) ->
+        {
+            this.updateGrid();
+            this.updateScale();
+        }));
         this.grid.context((menu) -> menu.action(Icons.REFRESH, UIKeys.CAMERA_PANELS_PLACEMENT_RESET, this::reset));
 
         this.windowX = this.trackpad(value.windowX);
@@ -97,8 +113,14 @@ public class UIPlacement
         this.scaleY.callback = (v) -> this.setScale(v.floatValue(), false);
         this.scaleX.tooltip(UIKeys.CAMERA_PANELS_PLACEMENT_SCALE_SHIFT, Direction.BOTTOM);
         this.scaleY.tooltip(UIKeys.CAMERA_PANELS_PLACEMENT_SCALE_SHIFT, Direction.BOTTOM);
+        this.scaleTooltip = this.scaleX.tooltip;
+        this.scaleRow = UI.row();
+        this.uniformScale = new UIToggle(UIKeys.CAMERA_PANELS_PLACEMENT_UNIFORM_SCALE, (b) -> this.setUniformScale(b.getValue()));
+        this.uniform = !value.uniformScale.get();
         this.rotation = this.trackpad(value.rotation).degrees();
         this.rotation.tooltip(UIKeys.CAMERA_PANELS_PLACEMENT_ROTATION_HINT, Direction.BOTTOM);
+
+        this.updateScale();
     }
 
     private UITrackpad trackpad(ValueFloat property)
@@ -116,17 +138,39 @@ public class UIPlacement
         Placement before = read(this.editor, this.value);
         Placement after = before.copy();
 
-        if (x || isChained())
+        boolean chained = isChained() || this.value.uniformScale.get();
+
+        if (x || chained)
         {
             after.scaleX = scale;
         }
 
-        if (!x || isChained())
+        if (!x || chained)
         {
             after.scaleY = scale;
         }
 
         commit(this.editor, this.value, before, after);
+    }
+
+    private void setUniformScale(boolean uniform)
+    {
+        this.editor.editMultiple(this.value, (placement) -> BaseValue.edit(placement, (p) ->
+        {
+            if (uniform)
+            {
+                p.scaleY.removeTrack();
+                p.scaleY.set(p.scaleX.getOriginalValue());
+            }
+            else if (p.uniformScale.get())
+            {
+                p.scaleY.fromData(p.scaleX.toData());
+            }
+
+            p.uniformScale.set(uniform);
+        }));
+
+        UIFieldBinding.markTracksChanged(this.editor);
     }
 
     private void reset()
@@ -141,7 +185,7 @@ public class UIPlacement
             UI.label(UIKeys.CAMERA_PANELS_PLACEMENT_POSITION), UI.row(this.windowX, this.windowY),
             UI.label(UIKeys.CAMERA_PANELS_PLACEMENT_OFFSET), UI.row(this.offsetX, this.offsetY),
             UI.label(UIKeys.CAMERA_PANELS_PLACEMENT_ANCHOR), UI.row(this.anchorX, this.anchorY),
-            UI.label(UIKeys.CAMERA_PANELS_PLACEMENT_SCALE), UI.row(this.scaleX, this.scaleY),
+            UI.label(UIKeys.CAMERA_PANELS_PLACEMENT_SCALE), this.uniformScale, this.scaleRow,
             UI.label(UIKeys.CAMERA_PANELS_PLACEMENT_ROTATION), this.rotation
         };
     }
@@ -156,5 +200,37 @@ public class UIPlacement
             && p.windowY >= 0F && p.windowY <= 1F;
 
         this.grid.setValue(onGrid ? p.windowX : -1F, onGrid ? p.windowY : -1F);
+    }
+
+    private void updateScale()
+    {
+        boolean uniform = this.value.uniformScale.get();
+
+        if (this.uniform == uniform)
+        {
+            return;
+        }
+
+        this.uniform = uniform;
+        this.uniformScale.setValue(uniform);
+        this.scaleX.tooltip = uniform ? null : this.scaleTooltip;
+        this.scaleRow.removeAll();
+        this.scaleRow.add(this.scaleX);
+
+        if (!uniform)
+        {
+            this.scaleRow.add(this.scaleY);
+        }
+
+        UIScrollView scroll = this.scaleRow.getParent(UIScrollView.class);
+
+        if (scroll != null)
+        {
+            scroll.resize();
+        }
+        else if (this.scaleRow.hasParent())
+        {
+            this.scaleRow.getParent().resize();
+        }
     }
 }

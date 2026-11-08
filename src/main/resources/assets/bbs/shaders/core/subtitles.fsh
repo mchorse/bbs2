@@ -46,7 +46,6 @@ void texture_opaque_blur(inout vec4 out_color, sampler2D tex, vec2 uv, float blu
             {
                 if (texture(Sampler0, texCoord0 + radius * vec2(x, y)).a >= 1)
                 {
-                    out_color.rgb = vec3(0, 0, 0);
                     out_color.a = 1.0;
 
                     return;
@@ -78,14 +77,11 @@ void main()
         {
             vec4 blurred_color = texture_blur(Sampler0, texCoord0, blur);
 
-            if (color.a < 1)
-            {
-                blurred_color.rgb = vec3(0, 0, 0);
-                blurred_color.a *= 0.5;
-                color = blurred_color;
-            }
+            /* The buffer is premultiplied, so a black shadow under the text only adds alpha */
+            color.a += blurred_color.a * 0.5 * (1.0 - color.a);
         }
     }
 
-    fragColor = color * vertexColor;
+    /* The composite draws with straight alpha blending, so un-premultiply */
+    fragColor = vec4(color.rgb / max(color.a, 0.0001) * vertexColor.rgb, color.a * vertexColor.a);
 }

@@ -61,7 +61,15 @@ public class SelectorOwner
         if (this.nbtCheck <= 0)
         {
             this.nbtCheck = 10;
-            this.checkNbt();
+
+            CompoundTag newCompound = selectors.usesNbt(this.mcEntity) ? this.createNbtSnapshot() : null;
+
+            if (!Objects.equals(newCompound, this.lastNbt))
+            {
+                this.check = 0;
+            }
+
+            this.lastNbt = newCompound;
         }
 
         if (this.check < selectors.getLastUpdate())
@@ -88,33 +96,28 @@ public class SelectorOwner
         this.nbtCheck -= 1;
     }
 
-    private void checkNbt()
+    private CompoundTag createNbtSnapshot()
     {
         CompoundTag compound = EntitySelectors.saveNbt(this.mcEntity);
 
         if (compound == null)
         {
-            return;
+            return null;
         }
 
-        CompoundTag newCompound = new CompoundTag();
+        CompoundTag snapshot = new CompoundTag();
 
-        for (String key : createWhitelist())
+        for (String key : this.createWhitelist())
         {
             Tag element = compound.get(key);
 
             if (element != null)
             {
-                newCompound.put(key, element);
+                snapshot.put(key, element);
             }
         }
 
-        if (!Objects.equals(newCompound, this.lastNbt))
-        {
-            this.check = 0;
-        }
-
-        this.lastNbt = newCompound;
+        return snapshot;
     }
 
     private Set<String> createWhitelist()

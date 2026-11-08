@@ -55,7 +55,6 @@ import java.util.function.Supplier;
 public class FilmViewportPicker implements GizmoViewport
 {
     private static final int REPLAY_STENCIL_OFFSET = Gizmo.STENCIL_MAX + 1;
-    private static final int PICK_INTERVAL = 3;
 
     private final UIFilmController controller;
 
@@ -64,7 +63,6 @@ public class FilmViewportPicker implements GizmoViewport
     private final GizmoInteraction gizmo = new GizmoInteraction(this);
 
     private int hoveredReplayIndex = -1;
-    private int pickFrame;
     private BBSWorldRenderContext worldRenderContext;
 
     public FilmViewportPicker(UIFilmController controller)
@@ -252,17 +250,12 @@ public class FilmViewportPicker implements GizmoViewport
 
         if (!area.isInside(context) || this.controller.getControlled() != null)
         {
-            this.pickFrame = 0;
             this.hoveredReplayIndex = -1;
             this.stencil.clearPicking();
             this.gizmo.update(context);
 
             return;
         }
-
-        boolean pick = this.pickFrame % PICK_INTERVAL == 0;
-
-        this.pickFrame += 1;
 
         boolean altPressed = Window.isAltPressed();
 
@@ -271,22 +264,19 @@ public class FilmViewportPicker implements GizmoViewport
             return;
         }
 
-        if (pick)
+        PoseStack worldStack = this.worldRenderContext.matrixStack();
+
+        worldStack.pushPose();
+
+        try
         {
-            PoseStack worldStack = this.worldRenderContext.matrixStack();
-
-            worldStack.pushPose();
-
-            try
-            {
-                worldStack.setIdentity();
-                MatrixStackUtils.multiply(worldStack, this.controller.panel.lastView);
-                this.renderStencil(this.worldRenderContext, context, altPressed);
-            }
-            finally
-            {
-                worldStack.popPose();
-            }
+            worldStack.setIdentity();
+            MatrixStackUtils.multiply(worldStack, this.controller.panel.lastView);
+            this.renderStencil(this.worldRenderContext, context, altPressed);
+        }
+        finally
+        {
+            worldStack.popPose();
         }
 
         this.hoveredReplayIndex = -1;

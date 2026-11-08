@@ -2,11 +2,13 @@ package mchorse.bbs_mod.graphics.texture;
 
 import com.mojang.renderpearl.backend.opengl.GlConst;
 import com.mojang.renderpearl.api.GpuFormat;
+import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
 public enum TextureFormat
 {
     RGBA_U8(GpuFormat.RGBA8_UNORM, GlConst.GL_RGBA8, GlConst.GL_RGBA, GlConst.GL_UNSIGNED_BYTE, GlConst.GL_COLOR_ATTACHMENT0),
+    R_U8(GpuFormat.R8_UNORM, GL30.GL_R8, GL11.GL_RED, GlConst.GL_UNSIGNED_BYTE, GlConst.GL_COLOR_ATTACHMENT0),
     RGBA_F16(GpuFormat.RGBA16_FLOAT, GL30.GL_RGBA16F, GlConst.GL_RGBA, GlConst.GL_FLOAT, GlConst.GL_COLOR_ATTACHMENT0),
     RGBA_F32(GpuFormat.RGBA32_FLOAT, GL30.GL_RGBA32F, GlConst.GL_RGBA, GlConst.GL_FLOAT, GlConst.GL_COLOR_ATTACHMENT0),
     DEPTH_F24(GpuFormat.D32_FLOAT, GL30.GL_DEPTH_COMPONENT32F, GlConst.GL_DEPTH_COMPONENT, GlConst.GL_FLOAT, GlConst.GL_DEPTH_ATTACHMENT),

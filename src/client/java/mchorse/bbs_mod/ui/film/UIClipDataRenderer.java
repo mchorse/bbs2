@@ -5,7 +5,6 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.textures.FilterMode;
@@ -19,21 +18,17 @@ import mchorse.bbs_mod.camera.clips.misc.Subtitle;
 import mchorse.bbs_mod.camera.clips.misc.Video;
 import mchorse.bbs_mod.camera.data.Placement;
 import mchorse.bbs_mod.client.BBSShaders;
+import mchorse.bbs_mod.fonts.IFont;
+import mchorse.bbs_mod.fonts.SDFFont;
+import mchorse.bbs_mod.fonts.VanillaFont;
 import mchorse.bbs_mod.graphics.BBSRenderCommand;
 import mchorse.bbs_mod.graphics.BBSRenderContext;
 import mchorse.bbs_mod.graphics.shader.BBSShader;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
-import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.utils.StringUtils;
-import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.video.VideoPlayer;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.LightCoordsUtil;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
@@ -95,7 +90,7 @@ public class UIClipDataRenderer
                 }
                 else if (overlay instanceof Subtitle subtitle)
                 {
-                    renderSubtitle(subtitle, width, height);
+                    renderSubtitle(subtitle, width, height, pixelHeight / height);
                 }
             }
 
@@ -185,7 +180,10 @@ public class UIClipDataRenderer
         image(texture, new Matrix4f().translation(pivotX, pivotY, 0F).rotateZ((float) Math.toRadians(rotation)), x - pivotX, y - pivotY, w, h, image.color, image.smooth ? FilterMode.LINEAR : FilterMode.NEAREST);
     }
 
-    private static void renderSubtitle(Subtitle subtitle, float width, float height)
+    /**
+     * @param pixels Frame pixels per overlay unit, since overlay units are 1080p frame pixels
+     */
+    private static void renderSubtitle(Subtitle subtitle, float width, float height, float pixels)
     {
         subtitle.box.unitWidth = 0F;
 
@@ -197,17 +195,19 @@ public class UIClipDataRenderer
             return;
         }
 
-        FontRenderer font = Batcher2D.getDefaultTextRenderer();
+        SDFFont sdf = BBSModClient.getFonts().get(subtitle.font);
+        IFont font = sdf == null ? new VanillaFont(Batcher2D.getDefaultTextRenderer()) : sdf.sized(subtitle.fontSize);
+        float lineHeight = subtitle.lineHeight > 0 ? subtitle.lineHeight : font.getLineHeight();
         String label = StringUtils.processColoredText(subtitle.label);
         List<String> strings = subtitle.maxWidth <= 10 ? Arrays.asList(label) : font.wrap(label, subtitle.maxWidth);
-        int w = 0;
+        float w = 0;
 
         for (String string : strings)
         {
             w = Math.max(w, font.getWidth(string.trim()));
         }
 
-        int h = (strings.size() - 1) * subtitle.lineHeight + font.getHeight();
+        float h = (strings.size() - 1) * lineHeight + font.getHeight();
         Texture icon = null;
         float gap = 6F;
         float imageWidth = 0F;
@@ -220,7 +220,7 @@ public class UIClipDataRenderer
             if (candidate != BBSModClient.getTextures().getError() && candidate.height > 0)
             {
                 icon = candidate;
-                imageHeight = Math.max(0F, (subtitle.lineHeight > 0 ? subtitle.lineHeight : font.getHeight()) * subtitle.imageScale);
+                imageHeight = Math.max(0F, lineHeight * subtitle.imageScale);
                 imageWidth = icon.width * imageHeight / icon.height;
             }
         }
@@ -229,8 +229,8 @@ public class UIClipDataRenderer
         float contentHeight = Math.max(h, imageHeight);
         float overlayWidth = (contentWidth + 10F) * placement.scaleX;
         float overlayHeight = (contentHeight + 10F) * placement.scaleY;
-        int textureWidth = Math.max(1, (int) Math.ceil(overlayWidth));
-        int textureHeight = Math.max(1, (int) Math.ceil(overlayHeight));
+        int textureWidth = Math.max(1, (int) Math.ceil(overlayWidth * pixels));
+        int textureHeight = Math.max(1, (int) Math.ceil(overlayHeight * pixels));
         List<BBSRenderCommand> children;
 
         /* Render bottom-up so the composite's top edge samples texture v=0. */
@@ -255,28 +255,15 @@ public class UIClipDataRenderer
             }
 
             float textLeft = 5F + (imageHeight > 0F && !subtitle.imageRight ? imageWidth + gap : 0F);
-            List<TextLine> lines = new ArrayList<>();
 
             for (String string : strings)
             {
                 String text = string.trim();
 
-                lines.add(new TextLine(Component.literal(text).getVisualOrderText(), (int) (textLeft + (w - font.getWidth(text)) / 2F), (int) yy));
-                yy += subtitle.lineHeight;
+                font.draw(text, textLeft + (w - font.getWidth(text)) / 2F, yy, Colors.setA(subtitle.color, 1F), subtitle.textShadow);
+                yy += lineHeight;
             }
 
-            int textColor = Colors.setA(subtitle.color, 1F);
-            boolean shadow = subtitle.textShadow;
-
-            render.captureNative(new PoseStack(), (PoseStack pose, SubmitNodeCollector collector) ->
-            {
-                for (int i = 0; i < lines.size(); i++)
-                {
-                    TextLine line = lines.get(i);
-
-                    collector.order(i).submitText(pose, line.x(), line.y(), line.text(), shadow, Font.DisplayMode.NORMAL, LightCoordsUtil.FULL_BRIGHT, textColor, 0, 0);
-                }
-            }, Color.white(), -1);
             children = render.snapshot();
         }
 
@@ -285,7 +272,7 @@ public class UIClipDataRenderer
         BBSShader shader = BBSShaders.getSubtitlesProgram();
 
         subtitle.box.set(x - overlayWidth * placement.anchorX, y - overlayHeight * placement.anchorY, overlayWidth, overlayHeight, width, x, y, placement.rotation);
-        shader.getUniform("Blur").set(subtitle.shadow, subtitle.shadowOpaque ? 1F : 0F);
+        shader.getUniform("Blur").set(subtitle.shadow * pixels, subtitle.shadowOpaque ? 1F : 0F);
         shader.getUniform("TextureSize").set((float) textureWidth, (float) textureHeight);
 
         try (ByteBufferBuilder memory = new ByteBufferBuilder(128))
@@ -301,9 +288,6 @@ public class UIClipDataRenderer
             }
         }
     }
-
-    private record TextLine(FormattedCharSequence text, int x, int y)
-    {}
 
     public record Layer(List<Filter.Pass> passes, List<BBSRenderCommand> commands)
     {}

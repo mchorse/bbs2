@@ -24,6 +24,7 @@ public class BBSShaders
     private static final BBSShader FRAMEBUFFER = new BBSShader("framebuffer", "model", DefaultVertexFormat.ENTITY, List.of("Sampler0", "Sampler1", "Sampler2"), List.of("BBS_PREMULTIPLIED"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("IViewRotMat", 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.floats("ColorModulator", 1.0F, 1.0F, 1.0F, 1.0F), BBSUniform.floats("Light0_Direction", 0.0F, 0.0F, 0.0F), BBSUniform.floats("Light1_Direction", 0.0F, 0.0F, 0.0F), BBSUniform.floats("FogEnvironmentalStart", Float.MAX_VALUE), BBSUniform.floats("FogEnvironmentalEnd", Float.MAX_VALUE), BBSUniform.floats("FogRenderDistanceStart", Float.MAX_VALUE), BBSUniform.floats("FogRenderDistanceEnd", Float.MAX_VALUE), BBSUniform.floats("FogColor", 0.0F, 0.0F, 0.0F, 0.0F), BBSUniform.matrix("NormalMat", 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F));
     private static final BBSShader MULTILINK = new BBSShader("multilink", DefaultVertexFormat.POSITION_TEX_COLOR, List.of("Sampler0", "Sampler3"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.floats("ColorModulator", 1.0F, 1.0F, 1.0F, 1.0F), BBSUniform.floats("Size", 0.0F, 0.0F), BBSUniform.floats("Filters", 0.0F, 0.0F, 0.0F, 0.0F));
     private static final BBSShader SUBTITLES = new BBSShader("subtitles", DefaultVertexFormat.POSITION_TEX_COLOR, List.of("Sampler0"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.floats("Blur", 0.0F, 0.0F), BBSUniform.floats("TextureSize", 0.0F, 0.0F));
+    private static final BBSShader SDF_TEXT = new BBSShader("sdf_text", DefaultVertexFormat.POSITION_TEX_COLOR, List.of("Sampler0"), BBSUniform.matrix("ModelViewMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.matrix("ProjMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.floats("ColorModulator", 1F, 1F, 1F, 1F));
     private static final BBSShader SELECTION = new BBSShader("selection", DefaultVertexFormat.POSITION_TEX_COLOR, List.of("Sampler0"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.floats("Phase", 0.0F), BBSUniform.floats("Scale", 1.0F));
     private static final BBSShader FILM_COLOR = new BBSShader("film_color", DefaultVertexFormat.POSITION_TEX, List.of("Sampler0"), BBSUniform.integer("FilterType", 0), BBSUniform.floats("Parameters", 0.0F, 0.0F, 0.0F), BBSUniform.floats("Strength", 1.0F), BBSUniform.floats("TanHalfFov", 0.7002075F));
     private static final BBSShader FILM_DOWNSAMPLE = new BBSShader("film_downsample", DefaultVertexFormat.POSITION_TEX, List.of("Sampler0"), BBSUniform.integer("Scale", 1));
@@ -48,7 +49,7 @@ public class BBSShaders
 
     public static List<BBSShader> all()
     {
-        List<BBSShader> shaders = new ArrayList<>(List.of(COLOR, TEXTURE, UNPREMULTIPLY, UNLIT, PARTICLES, STRUCTURE, MODEL, FRAMEBUFFER, MULTILINK, SUBTITLES, SELECTION, FILM_COLOR, FILM_DOWNSAMPLE, PICKER_PREVIEW, PICKER_BILLBOARD, PICKER_BILLBOARD_NO_SHADING, PICKER_PARTICLES, PICKER_MODELS, PICKER_BLOCK, TEXTURE_MODEL_PICK, TEXTURE_MODEL_BRUSH));
+        List<BBSShader> shaders = new ArrayList<>(List.of(COLOR, TEXTURE, UNPREMULTIPLY, UNLIT, PARTICLES, STRUCTURE, MODEL, FRAMEBUFFER, MULTILINK, SUBTITLES, SDF_TEXT, SELECTION, FILM_COLOR, FILM_DOWNSAMPLE, PICKER_PREVIEW, PICKER_BILLBOARD, PICKER_BILLBOARD_NO_SHADING, PICKER_PARTICLES, PICKER_MODELS, PICKER_BLOCK, TEXTURE_MODEL_PICK, TEXTURE_MODEL_BRUSH));
 
         shaders.addAll(BBSNativePicker.all());
 
@@ -103,6 +104,11 @@ public class BBSShaders
     public static BBSShader getSubtitlesProgram()
     {
         return SUBTITLES;
+    }
+
+    public static BBSShader getSDFTextProgram()
+    {
+        return SDF_TEXT;
     }
 
     public static BBSShader getSelectionProgram()

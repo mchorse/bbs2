@@ -273,7 +273,7 @@ public class UIPlacementGizmo
 
         float unitX = this.toUnitX(context.mouseX, viewport, this.startBox.unitWidth);
         float unitY = this.toUnitY(context.mouseY, viewport);
-        boolean chained = UIPlacement.isChained();
+        boolean chained = UIPlacement.isChained() || value.uniformScale.get();
         Placement edited = this.dragPlacement(unitX, unitY, chained);
         Placement current = UIPlacement.read(this.panel.cameraEditor, value);
 
