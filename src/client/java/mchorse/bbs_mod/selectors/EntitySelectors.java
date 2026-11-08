@@ -51,6 +51,19 @@ public class EntitySelectors implements IMapSerializable
         return null;
     }
 
+    public boolean usesNbt(LivingEntity mcEntity)
+    {
+        for (EntitySelector selector : this.selectors)
+        {
+            if (selector.usesNbt(mcEntity))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public void read()
     {
         try
