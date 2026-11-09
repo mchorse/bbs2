@@ -1820,6 +1820,7 @@
 	"bbs.ui.textures.save_wrong_path": "Текстура должна быть сохранена в формате .png и в папке с ресурсами (она должна начинаться с \"assets:\")!",
 	"bbs.ui.textures.scale": "Масштабировать",
 	"bbs.ui.textures.scale-description": "Масштабировать все слои до нового разрешения методом ближайшего соседа.",
+	"bbs.ui.textures.selection_invert": "Инвертировать выделение",
 	"bbs.ui.textures.selection_mode": "Режим выделения",
 	"bbs.ui.textures.selection_mode.brush": "Кисть",
 	"bbs.ui.textures.selection_mode.color": "Одинаковый цвет",

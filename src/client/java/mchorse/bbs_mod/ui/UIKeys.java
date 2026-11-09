@@ -1438,6 +1438,7 @@ public class UIKeys
     public static final IKey TEXTURES_SAVE_WRONG_PATH = L10n.lang("bbs.ui.textures.save_wrong_path");
     public static final IKey TEXTURES_SCALE = L10n.lang("bbs.ui.textures.scale");
     public static final IKey TEXTURES_SCALE_DESCRIPTION = L10n.lang("bbs.ui.textures.scale-description");
+    public static final IKey TEXTURES_SELECTION_INVERT = L10n.lang("bbs.ui.textures.selection_invert");
     public static final IKey TEXTURES_SELECTION_MODE = L10n.lang("bbs.ui.textures.selection_mode");
     public static final IKey TEXTURES_SELECTION_MODE_BRUSH = L10n.lang("bbs.ui.textures.selection_mode.brush");
     public static final IKey TEXTURES_SELECTION_MODE_COLOR = L10n.lang("bbs.ui.textures.selection_mode.color");
