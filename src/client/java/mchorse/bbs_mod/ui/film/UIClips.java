@@ -1497,26 +1497,15 @@ public class UIClips extends UIElement
         Vector3i data = grabbedData.get(grabbedData.size() - 1);
         Clip clip = grabbedClips.get(grabbedClips.size() - 1);
         int tick = data.x();
-        int duration = data.z();
-        int newTick = tick + dx;
-        int newDuration = duration - dx;
-        int snapped = this.snap(newTick);
+        int end = tick + data.z();
         int minLeft = others.stream()
             .filter((o) -> this.sameLayer(o, clip) && o.tick.get() + o.duration.get() <= tick)
             .mapToInt((o) -> o.tick.get() + o.duration.get())
             .max()
             .orElse(0);
+        int newTick = Math.min(Math.max(minLeft, this.snap(tick + dx)), end - 1);
 
-        newDuration += newTick - snapped;
-        newTick = Math.max(minLeft, snapped);
-
-        if (newDuration < 1)
-        {
-            newDuration = 1;
-            newTick = tick + duration - 1;
-        }
-
-        this.setClipData(clip, newTick, data.y(), newDuration);
+        this.setClipData(clip, newTick, data.y(), end - newTick);
     }
 
     private void dragRightEdge(List<Clip> others, int dx, int dy)
