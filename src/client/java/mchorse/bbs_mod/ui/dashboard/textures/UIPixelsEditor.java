@@ -328,6 +328,29 @@ public class UIPixelsEditor extends UICanvasEditor
     }
 
     /**
+     * Alpha that the other visible layers give at a document pixel. Alpha lock lets the active
+     * layer take paint up to this alpha, so paint can go on an empty layer above or below them.
+     */
+    public float getAlphaLockMask(int x, int y)
+    {
+        return this.document == null ? 0F : this.document.getAlphaAt(x, y, this.document.getActiveLayer());
+    }
+
+    public boolean isAlphaLocked(int x, int y, float alpha)
+    {
+        return this.isAlphaLockEnabled() && alpha <= 0F && this.getAlphaLockMask(x, y) <= 0F;
+    }
+
+    /**
+     * Alpha of a pixel painted with alpha lock: the active layer never loses alpha, and only
+     * gains it up to the alpha of the other visible layers.
+     */
+    public float getAlphaLockAlpha(int x, int y, float destination, float painted)
+    {
+        return Math.max(destination, Math.min(painted, this.getAlphaLockMask(x, y)));
+    }
+
+    /**
      * Move-tool offset of the active layer. Tools work in document/canvas coordinates, but the
      * layer's pixel buffer is indexed in layer-local space &mdash; subtract this offset to convert
      * a document coordinate into the active layer's buffer coordinate.
@@ -392,7 +415,7 @@ public class UIPixelsEditor extends UICanvasEditor
         int lx = x - this.getActiveOffsetX();
         int ly = y - this.getActiveOffsetY();
 
-        if (lx < 0 || ly < 0 || lx >= this.pixels.width || ly >= this.pixels.height || this.isAlphaLockEnabled() && this.pixels.getColor(lx, ly).a <= 0F)
+        if (lx < 0 || ly < 0 || lx >= this.pixels.width || ly >= this.pixels.height || this.isAlphaLocked(x, y, this.pixels.getColor(lx, ly).a))
         {
             return false;
         }
@@ -455,14 +478,15 @@ public class UIPixelsEditor extends UICanvasEditor
             if (this.isAlphaLockEnabled())
             {
                 Color destination = this.getStrokeDestination(lx, ly);
+                float destinationAlpha = destination == null ? 0F : destination.a;
 
-                if (destination == null || destination.a <= 0F)
+                if (this.isAlphaLocked(x, y, destinationAlpha))
                 {
                     return;
                 }
 
                 color = color.copy();
-                color.a = destination.a;
+                color.a = this.getAlphaLockAlpha(x, y, destinationAlpha, color.a);
             }
         }
 

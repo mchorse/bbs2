@@ -222,8 +222,10 @@ public class FillTool implements ITextureTool
         }
 
         Color current = pixels.getColor(x, y);
+        int dx = x + editor.getActiveOffsetX();
+        int dy = y + editor.getActiveOffsetY();
 
-        if (current == null || editor.isAlphaLockEnabled() && current.a <= 0F)
+        if (current == null || editor.isAlphaLocked(dx, dy, current.a))
         {
             return;
         }
@@ -231,7 +233,7 @@ public class FillTool implements ITextureTool
         if (editor.isAlphaLockEnabled())
         {
             color = color.copy();
-            color.a = current.a;
+            color.a = editor.getAlphaLockAlpha(dx, dy, current.a, color.a);
         }
 
         if (current.getARGBColor() != color.getARGBColor())
@@ -246,16 +248,12 @@ public class FillTool implements ITextureTool
         int ox = editor.getActiveOffsetX();
         int oy = editor.getActiveOffsetY();
 
-        if (editor.isAlphaLockEnabled())
-        {
-            color.a = (targetColor >>> 24) / 255F;
-        }
-
-        if (targetColor == color.getARGBColor())
+        if (targetColor == replacementColor)
         {
             return;
         }
 
+        BitSet visited = new BitSet(pixels.width * pixels.height);
         Deque<Vector2i> queue = new ArrayDeque<>();
 
         queue.add(new Vector2i(x, y));
@@ -271,14 +269,23 @@ public class FillTool implements ITextureTool
                 continue;
             }
 
-            Color current = pixels.getColor(px, py);
+            int index = pixels.toIndex(px, py);
 
-            if (current == null || current.getARGBColor() != targetColor || editor.isAlphaLockEnabled() && current.a <= 0F)
+            if (visited.get(index))
             {
                 continue;
             }
 
-            undo.setColor(pixels, px, py, color);
+            visited.set(index);
+
+            Color current = pixels.getColor(px, py);
+
+            if (current == null || current.getARGBColor() != targetColor || editor.isAlphaLocked(px + ox, py + oy, current.a))
+            {
+                continue;
+            }
+
+            this.fillPixel(editor, undo, pixels, px, py, color);
 
             queue.add(new Vector2i(px + 1, py));
             queue.add(new Vector2i(px - 1, py));
