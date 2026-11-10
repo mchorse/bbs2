@@ -30,6 +30,7 @@ import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.Scroll;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.UIUtils;
+import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
@@ -65,6 +66,7 @@ public class UIClips extends UIElement
     private static final int LAYER_HEADROOM = 5;
     private static final int FADE_HANDLE = 4;
     private static final int SNAP_THRESHOLD = 10;
+    private static final int REPLAY_LINKS_GROUP = 1;
 
     private static final Area CLIP_AREA = new Area();
 
@@ -176,6 +178,8 @@ public class UIClips extends UIElement
             UIPresetContextMenu.attach(bar, this.copyPasteController, mouseX, mouseY)
                 .labels(UIKeys.CAMERA_TIMELINE_CONTEXT_COPY, UIKeys.CAMERA_TIMELINE_CONTEXT_PASTE);
             menu.custom(bar);
+
+            this.addReplayLinkActions(menu);
         });
 
         Supplier<Boolean> canUseKeybinds = () -> this.delegate.canUseKeybinds();
@@ -518,12 +522,49 @@ public class UIClips extends UIElement
                 copy.tick.set(copy.tick.get() + clip.duration.get());
                 this.clips.addClip(copy);
                 this.addSelected(copy);
+                this.inheritReplayLinks(clip, copy);
             }
         }
 
         this.clips.postNotify();
 
         this.addSelected(original);
+    }
+
+    private void addReplayLinkActions(ContextMenuManager menu)
+    {
+        Film film = this.delegate.getFilm();
+
+        if (film == null || this.clips != film.camera)
+        {
+            return;
+        }
+
+        List<Replay> replays = this.delegate.getSelectedReplays();
+        List<Clip> clips = this.getClipsFromSelection();
+
+        if (!replays.isEmpty() && !clips.isEmpty())
+        {
+            menu.action(Icons.LINK, UIKeys.CAMERA_TIMELINE_CONTEXT_LINK_REPLAYS, () -> replays.forEach((replay) -> replay.showInCameraClips(clips))).group(REPLAY_LINKS_GROUP);
+        }
+
+        if (replays.stream().anyMatch((replay) -> clips.stream().anyMatch(replay::isShownInCameraClip)))
+        {
+            menu.action(Icons.TRASH, UIKeys.CAMERA_TIMELINE_CONTEXT_UNLINK_REPLAYS, () -> replays.forEach((replay) -> replay.hideFromCameraClips(clips))).group(REPLAY_LINKS_GROUP);
+        }
+    }
+
+    private void inheritReplayLinks(Clip original, Clip part)
+    {
+        Film film = this.delegate.getFilm();
+
+        if (film != null && this.clips == film.camera)
+        {
+            for (Replay replay : film.replays.getList())
+            {
+                replay.inheritCameraClip(original, part);
+            }
+        }
     }
 
     private void fromReplay(int mouseX, int mouseY)
@@ -1804,6 +1845,11 @@ public class UIClips extends UIElement
             clipArea.h -= 2;
 
             renderer.renderClip(context, this, clip, clipArea, selected, this.delegate.getClip() == clip);
+
+            if (this.delegate.isClipHighlighted(clip))
+            {
+                context.batcher.box(clipArea.x + 1, clipArea.ey() - 3, clipArea.ex() - 1, clipArea.ey() - 1, Colors.A100 | BBSSettings.primaryColor.get());
+            }
 
             int clipHandle = this.getClipHandle(clip, context, h);
             int color = this.grabMode != 0 ? Colors.WHITE : Colors.A50;

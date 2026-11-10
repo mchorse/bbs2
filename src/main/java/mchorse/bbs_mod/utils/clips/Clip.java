@@ -8,6 +8,7 @@ import mchorse.bbs_mod.utils.MathUtils;
 
 public abstract class Clip extends ValueGroup
 {
+    public final ValueString uuid = new ValueString("uuid", "");
     public final ValueBoolean enabled = new ValueBoolean("enabled", true);
     public final ValueString title = new ValueString("title", "");
     public final ValueInt layer = new ValueInt("layer", 0, 0, Integer.MAX_VALUE);
@@ -19,6 +20,9 @@ public abstract class Clip extends ValueGroup
     {
         super("");
 
+        this.uuid.invisible();
+
+        this.add(this.uuid);
         this.add(this.enabled);
         this.add(this.title);
         this.add(this.layer);
@@ -32,7 +36,7 @@ public abstract class Clip extends ValueGroup
         return false;
     }
 
-    public boolean isInside(int tick)
+    public boolean isInside(float tick)
     {
         int offset = this.tick.get();
 

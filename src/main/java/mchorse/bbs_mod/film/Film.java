@@ -15,6 +15,7 @@ import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.settings.values.numeric.ValueLong;
 import mchorse.bbs_mod.settings.values.ui.ValueStringKeys;
+import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 
 import java.time.DateTimeException;
@@ -41,6 +42,10 @@ public class Film extends ValueGroup
     public final ValueFloat xpProgress = new ValueFloat("xp_progress", 0F);
     public final ValueFloat mobRecordingRadius = new ValueFloat("mob_recording_radius", 0F);
     public final ValuePoint relativeCoordinates = new ValuePoint("relative_coordinates", new Point(0, 0, 0));
+
+    /* Runtime only: the camera clip that is selected in the paused editor. The editor shows
+     * its last frame at its end tick, so replays linked to it stay visible at that tick */
+    public Clip heldCameraClip;
 
     public final ValueString description = new ValueString("description", "");
     /* UTC instant as ISO-8601 ({@link Instant#toString()}) */

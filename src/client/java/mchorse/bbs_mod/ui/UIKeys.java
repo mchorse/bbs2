@@ -211,6 +211,7 @@ public class UIKeys
     public static final IKey CAMERA_TIMELINE_CONTEXT_COPY = L10n.lang("bbs.ui.camera.timeline.context.copy");
     public static final IKey CAMERA_TIMELINE_CONTEXT_CUT = L10n.lang("bbs.ui.camera.timeline.context.cut");
     public static final IKey CAMERA_TIMELINE_CONTEXT_FROM_PLAYER_RECORDING = L10n.lang("bbs.ui.camera.timeline.context.from_player_recording");
+    public static final IKey CAMERA_TIMELINE_CONTEXT_LINK_REPLAYS = L10n.lang("bbs.ui.camera.timeline.context.link_replays");
     public static final IKey CAMERA_TIMELINE_CONTEXT_PASTE = L10n.lang("bbs.ui.camera.timeline.context.paste");
     public static final IKey CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE = L10n.lang("bbs.ui.camera.timeline.context.record_microphone");
     public static final IKey CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE_COUNTDOWN = L10n.lang("bbs.ui.camera.timeline.context.record_microphone-countdown");
@@ -222,6 +223,7 @@ public class UIKeys
     public static final IKey CAMERA_TIMELINE_CONTEXT_REORGANIZE = L10n.lang("bbs.ui.camera.timeline.context.reorganize");
     public static final IKey CAMERA_TIMELINE_CONTEXT_SHIFT = L10n.lang("bbs.ui.camera.timeline.context.shift");
     public static final IKey CAMERA_TIMELINE_CONTEXT_SHIFT_DURATION = L10n.lang("bbs.ui.camera.timeline.context.shift_duration");
+    public static final IKey CAMERA_TIMELINE_CONTEXT_UNLINK_REPLAYS = L10n.lang("bbs.ui.camera.timeline.context.unlink_replays");
     public static final IKey CAMERA_TIMELINE_INCOMPATIBLE_PASTE = L10n.lang("bbs.ui.camera.timeline.incompatible_paste");
     public static final IKey CAMERA_TIMELINE_KEYS_CLIPS = L10n.lang("bbs.ui.camera.timeline.keys.clips");
     public static final IKey CAMERA_TIMELINE_KEYS_ENABLED = L10n.lang("bbs.ui.camera.timeline.keys.enabled");
@@ -442,11 +444,6 @@ public class UIKeys
     public static final IKey FILM_REPLAY_CONTEXT_ADD = L10n.lang("bbs.ui.film.replay.context.add");
     public static final IKey FILM_REPLAY_CONTEXT_ANIMATION_TO_KEYFRAMES = L10n.lang("bbs.ui.film.replay.context.animation_to_keyframes");
     public static final IKey FILM_REPLAY_CONTEXT_MOVE_HERE = L10n.lang("bbs.ui.film.replay.context.move_here");
-    public static final IKey FILM_REPLAY_CONTEXT_PASTE_CURSOR_TICK = L10n.lang("bbs.ui.film.replay.context.paste_cursor_tick");
-    public static final IKey FILM_REPLAY_ENABLED_END = L10n.lang("bbs.ui.film.replay.enabled_end");
-    public static final IKey FILM_REPLAY_ENABLED_REGION = L10n.lang("bbs.ui.film.replay.enabled_region");
-    public static final IKey FILM_REPLAY_ENABLED_REGION_TOOLTIP = L10n.lang("bbs.ui.film.replay.enabled_region-tooltip");
-    public static final IKey FILM_REPLAY_ENABLED_START = L10n.lang("bbs.ui.film.replay.enabled_start");
     public static final IKey FILM_REPLAY_FP = L10n.lang("bbs.ui.film.replay.fp");
     public static final IKey FILM_REPLAY_LABEL = L10n.lang("bbs.ui.film.replay.label");
     public static final IKey FILM_REPLAY_LOOPING_TOOLTIP = L10n.lang("bbs.ui.film.replay.looping-tooltip");
