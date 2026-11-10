@@ -11,6 +11,7 @@ import mchorse.bbs_mod.camera.clips.misc.CurveClip;
 import mchorse.bbs_mod.camera.clips.misc.Filter;
 import mchorse.bbs_mod.camera.controller.CameraWorkCameraController;
 import mchorse.bbs_mod.camera.controller.PlayCameraController;
+import mchorse.bbs_mod.cubic.render.DebugOverlay;
 import mchorse.bbs_mod.events.ModelBlockEntityUpdateCallback;
 import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.FilmPostProcessingRenderer;
@@ -408,6 +409,8 @@ public class BBSRendering
         {
             menu.startRenderFrame(mc.getTickDelta());
         }
+
+        DebugOverlay.startFrame();
 
         renderingWorld = true;
         postProcessingPending = true;
