@@ -8,6 +8,7 @@ import mchorse.bbs_mod.l10n.L10n;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.IValueListener;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.core.ValueColor;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
@@ -17,6 +18,7 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.context.UIContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
+import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIList;
 import mchorse.bbs_mod.ui.utils.Label;
@@ -181,7 +183,14 @@ public class UIFilterClip extends UIClip<FilterClip>
                 {
                     IKey label = L10n.lang("bbs.ui.camera.panels.filter.parameters." + parameter.id());
 
-                    this.addParameter(label, (ValueFloat) filter.settings.get(parameter.id()));
+                    if (parameter.isColor())
+                    {
+                        this.filterFields.add(UI.label(label), this.bind(new UIColor(), (ValueColor) filter.settings.get(parameter.id())));
+                    }
+                    else
+                    {
+                        this.addParameter(label, (ValueFloat) filter.settings.get(parameter.id()));
+                    }
                 }
             }
         }
