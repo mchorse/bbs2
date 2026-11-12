@@ -71,10 +71,8 @@ public class UIPoseEditor extends UIElement
         this.groups.list.context(() ->
         {
             UIDataContextMenu menu = new UIDataContextMenu(PoseManager.INSTANCE, this.group, this::toPoseData, this::pastePose);
-            UIIcon flip = new UIIcon(Icons.CONVERT, (b) -> this.flipPose());
 
-            flip.tooltip(UIKeys.POSE_CONTEXT_FLIP_POSE);
-            menu.row.addBefore(menu.save, flip);
+            this.fillGroupsMenu(menu);
 
             return menu;
         });
@@ -241,6 +239,14 @@ public class UIPoseEditor extends UIElement
     protected void pastePose(MapType data)
     {
         this.restoreSelectionAfter(() -> this.applyPoseData(data));
+    }
+
+    protected void fillGroupsMenu(UIDataContextMenu menu)
+    {
+        UIIcon flip = new UIIcon(Icons.CONVERT, (b) -> this.flipPose());
+
+        flip.tooltip(UIKeys.POSE_CONTEXT_FLIP_POSE);
+        menu.row.addBefore(menu.save, flip);
     }
 
     protected void flipPose()

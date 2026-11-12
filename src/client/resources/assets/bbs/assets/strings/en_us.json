@@ -1435,6 +1435,7 @@
 	"bbs.ui.pose.context.fix": "Fix",
 	"bbs.ui.pose.context.fix-tooltip": "0 - no fixation, 1 - full fixation",
 	"bbs.ui.pose.context.flip_pose": "Flip pose",
+	"bbs.ui.pose.context.key_bones": "Key all listed bones",
 	"bbs.ui.pose.context.name": "Name...",
 	"bbs.ui.pose.context.paste": "Paste pose",
 	"bbs.ui.pose.context.reset": "Reset pose",
