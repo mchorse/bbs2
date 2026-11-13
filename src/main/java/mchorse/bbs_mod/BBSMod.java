@@ -518,6 +518,7 @@ public class BBSMod implements ModInitializer
             ServerNetwork.sendHandshake(server, sender);
             ServerNetwork.sendRecentFilms(server, handler.player);
         });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> actions.stopFor(handler.getPlayer()));
 
         ActionHandler.registerHandlers(actions);
 
@@ -536,11 +537,9 @@ public class BBSMod implements ModInitializer
             runnables.clear();
         });
 
-        ServerLifecycleEvents.SERVER_STOPPED.register((server) ->
-        {
-            actions.reset();
-            ServerNetwork.reset();
-        });
+        /* Stopping, not stopped: the worlds are saved before SERVER_STOPPED */
+        ServerLifecycleEvents.SERVER_STOPPING.register((server) -> actions.reset());
+        ServerLifecycleEvents.SERVER_STOPPED.register((server) -> ServerNetwork.reset());
 
         EntityTrackingEvents.START_TRACKING.register((trackedEntity, player) ->
         {

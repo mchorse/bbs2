@@ -4,8 +4,6 @@ import mchorse.bbs_mod.actions.types.ActionClip;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.utils.DataPath;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -24,11 +22,47 @@ public class ActionManager
     private Map<ServerPlayerEntity, ActionRecorder> recorders = new HashMap<>();
     private Map<ServerWorld, DamageControl> dc = new HashMap<>();
 
+    /**
+     * Stop everything and put every tracked world back. It must run while the worlds are
+     * still loaded, or the damage is saved into the world.
+     */
     public void reset()
     {
+        for (ActionPlayer player : new ArrayList<>(this.players))
+        {
+            player.stop();
+        }
+
+        for (ActionRecorder recorder : new ArrayList<>(this.recorders.values()))
+        {
+            this.stopDamage(recorder.getWorld(), recorder);
+        }
+
         this.players.clear();
         this.recorders.clear();
         this.dc.clear();
+    }
+
+    public void stopFor(ServerPlayerEntity player)
+    {
+        this.players.removeIf((next) ->
+        {
+            if (next.isPlayedBy(player))
+            {
+                next.stop();
+
+                return true;
+            }
+
+            return false;
+        });
+
+        ActionRecorder recorder = this.recorders.remove(player);
+
+        if (recorder != null)
+        {
+            this.stopDamage(recorder.getWorld(), recorder);
+        }
     }
 
     public void tick()
@@ -39,11 +73,6 @@ public class ActionManager
 
             if (tick)
             {
-                if (player.stopDamage)
-                {
-                    this.stopDamage(player.getWorld());
-                }
-
                 player.stop();
             }
 
@@ -60,7 +89,7 @@ public class ActionManager
 
     public void syncData(String filmId, DataPath key, BaseType data)
     {
-         for (ActionPlayer player : this.players)
+        for (ActionPlayer player : this.players)
         {
             if (player.film.getId().equals(filmId))
             {
@@ -99,7 +128,7 @@ public class ActionManager
             ActionPlayer player = new ActionPlayer(serverPlayer, world, film, tick, countdown, exception, type);
 
             this.players.add(player);
-            this.trackDamage(world);
+            this.trackDamage(world, player);
 
             return player;
         }
@@ -117,7 +146,6 @@ public class ActionManager
 
             if (next.film.getId().equals(filmId))
             {
-                this.stopDamage(next.getWorld());
                 next.stop();
                 it.remove();
             }
@@ -128,11 +156,13 @@ public class ActionManager
 
     public void startRecording(Film film, ServerPlayerEntity entity, int tick, int countdown, int replayId)
     {
-        ActionPlayer play = this.play(entity, entity.getServerWorld(), film, tick, countdown, replayId, PlayerType.RECORDING);
+        ActionRecorder recorder = new ActionRecorder(film, entity, tick, countdown);
 
-        play.stopDamage = false;
+        this.play(entity, entity.getServerWorld(), film, tick, countdown, replayId, PlayerType.RECORDING);
 
-        this.recorders.put(entity, new ActionRecorder(film, entity, tick, countdown));
+        /* The take can continue after the film reaches its end, so the recorder holds the snapshot too */
+        this.trackDamage(recorder.getWorld(), recorder);
+        this.recorders.put(entity, recorder);
     }
 
     public void addAction(ServerPlayerEntity entity, Supplier<ActionClip> supplier)
@@ -154,67 +184,65 @@ public class ActionManager
     {
         ActionRecorder remove = this.recorders.remove(entity);
 
+        if (remove == null)
+        {
+            return null;
+        }
+
         this.stop(remove.getFilm().getId());
-        this.stopDamage(entity.getServerWorld());
+        this.stopDamage(remove.getWorld(), remove);
 
         return remove;
     }
 
     /* Damage control */
 
-    public void trackDamage(ServerWorld world)
+    public void trackDamage(ServerWorld world, Object owner)
+    {
+        this.dc.computeIfAbsent(world, DamageControl::new).acquire(owner);
+    }
+
+    public void stopDamage(ServerWorld world, Object owner)
     {
         DamageControl damageControl = this.dc.get(world);
 
-        if (damageControl == null)
+        if (damageControl != null && damageControl.release(owner))
         {
-            this.dc.put(world, new DamageControl(world));
-        }
-        else
-        {
-            damageControl.nested += 1;
+            this.dc.remove(world);
+            damageControl.restore();
         }
     }
 
-    public void stopDamage(ServerWorld world)
+    /**
+     * Put the world back without releasing any hold, so the snapshot continues to capture
+     * changes after the restore (the film editor rewinds a playback that stays alive).
+     */
+    public void restoreDamage(ServerWorld world)
     {
-        DamageControl damageControl = this.dc.get(world);
+        DamageControl damageControl = this.dc.remove(world);
 
         if (damageControl != null)
         {
-            if (damageControl.nested > 0)
-            {
-                damageControl.nested -= 1;
-            }
-            else
-            {
-                damageControl.restore();
-                this.dc.remove(world);
-            }
+            damageControl.restore();
+            this.dc.put(world, damageControl);
         }
     }
 
-    public void resetDamage(ServerWorld world)
+    public void changedBlock(ServerWorld world, BlockPos pos)
     {
-        DamageControl dc = this.dc.remove(world);
+        DamageControl control = this.dc.get(world);
 
-        if (dc != null)
+        if (control != null)
         {
-            dc.restore();
-        }
-    }
-
-    public void changedBlock(BlockPos pos, BlockState state, BlockEntity blockEntity)
-    {
-        for (DamageControl control : this.dc.values())
-        {
-            control.addBlock(pos, state, blockEntity);
+            control.addBlock(pos, world.getBlockState(pos), world.getBlockEntity(pos));
         }
     }
 
     public void spawnedEntity(Entity entity)
     {
-        for (DamageControl control : this.dc.values())
+        DamageControl control = this.dc.get(entity.getWorld());
+
+        if (control != null)
         {
             control.addEntity(entity);
         }
