@@ -372,12 +372,16 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
                 ModelIKPhantoms.render(newStack, model);
             }
 
-            if (pass == null && stencilMap == null && !this.renderingArm && ModelIKDebug.enabled && this.form != null && this.form.ik.get() instanceof MapType ikMap)
+            /* The overlay is not drawn into the shadow map: in the editor it is deferred to the
+             * UI pass, and the shadow camera's matrices would put it in the wrong place there */
+            boolean debugOverlay = pass == null && stencilMap == null && !this.renderingArm && !BBSRendering.isShadowPass();
+
+            if (debugOverlay && ModelIKDebug.enabled && this.form != null && this.form.ik.get() instanceof MapType ikMap)
             {
                 ModelIKDebug.render(newStack, model.model, ikMap, "");
             }
 
-            if (pass == null && stencilMap == null && !this.renderingArm && ModelPhysicsDebug.enabled && this.form != null && this.form.physics.get() instanceof MapType physicsMap)
+            if (debugOverlay && ModelPhysicsDebug.enabled && this.form != null && this.form.physics.get() instanceof MapType physicsMap)
             {
                 ModelPhysicsDebug.render(newStack, model.model, physicsMap, target.getAge(), "");
             }

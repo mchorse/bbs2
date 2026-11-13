@@ -169,7 +169,7 @@ public class BBSCommands extends CommandBase
     @Override
     public String getUsage(ICommandSender sender)
     {
-        return "/bbs films|morph|morph_state|morph_entity|model_block|structures|dc|on_head|config|cheats|boom|model|set";
+        return "/bbs films|morph|morph_state|morph_entity|model_block|structures|on_head|config|cheats|boom|model|set";
     }
 
     @Override
@@ -219,9 +219,6 @@ public class BBSCommands extends CommandBase
                 break;
             case "structures":
                 this.saveStructure(sender, args);
-                break;
-            case "dc":
-                this.damageControl(sender, args);
                 break;
             case "on_head":
                 this.onHead(sender, args);
@@ -443,29 +440,6 @@ public class BBSCommands extends CommandBase
         throw new CommandException("BBS: could not save structure %s", args[2]);
     }
 
-    private void damageControl(ICommandSender sender, String[] args) throws CommandException
-    {
-        if (args.length != 2)
-        {
-            throw new WrongUsageException("/bbs dc <start|stop|shutdown>");
-        }
-
-        switch (args[1])
-        {
-            case "start":
-                BBSMod.getActions().trackDamage(world(sender));
-                break;
-            case "stop":
-                BBSMod.getActions().stopDamage(world(sender));
-                break;
-            case "shutdown":
-                BBSMod.getActions().resetDamage(world(sender));
-                break;
-            default:
-                throw new WrongUsageException("/bbs dc <start|stop|shutdown>");
-        }
-    }
-
     private void onHead(ICommandSender sender, String[] args) throws CommandException
     {
         if (args.length != 1)
@@ -609,7 +583,7 @@ public class BBSCommands extends CommandBase
 
             if (sender.canUseCommand(2, this.getName()))
             {
-                Collections.addAll(commands, "films", "morph", "morph_state", "morph_entity", "model_block", "structures", "dc", "on_head", "config", "boom", "model", "set");
+                Collections.addAll(commands, "films", "morph", "morph_state", "morph_entity", "model_block", "structures", "on_head", "config", "boom", "model", "set");
             }
 
             return getListOfStringsMatchingLastWord(args, commands);
@@ -641,13 +615,6 @@ public class BBSCommands extends CommandBase
                 return this.filmCompletions(args);
             case "morph_state":
                 return this.morphStateCompletions(server, sender, args);
-            case "dc":
-                if (args.length == 2)
-                {
-                    return getListOfStringsMatchingLastWord(args, "start", "stop", "shutdown");
-                }
-
-                break;
             case "structures":
                 if (args.length == 2)
                 {

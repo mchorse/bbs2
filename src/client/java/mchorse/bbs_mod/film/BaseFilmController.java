@@ -54,6 +54,8 @@ import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.joml.Vectors;
 import mchorse.bbs_mod.client.WorldRenderContext;
+import net.minecraft.block.Block;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.entity.EntityPlayerSP;
@@ -66,6 +68,8 @@ import net.minecraft.entity.Entity;
 import mchorse.bbs_mod.forms.entities.EntityPose;
 import net.minecraft.entity.MoverType;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.EnumBlockRenderType;
+import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -86,6 +90,7 @@ public abstract class BaseFilmController
 
     private static final Matrix4f IDENTITY = new Matrix4f();
     private static final Vector3f TEMP_VECTOR = new Vector3f();
+    private static final double MAX_SPRINT_STEP = 1D;
 
     public final Film film;
 
@@ -800,6 +805,11 @@ public abstract class BaseFilmController
 
                 Map<String, Integer> actors = this.getActors();
 
+                if (actors == null || !actors.containsKey(replay.getId()))
+                {
+                    this.spawnSprintingParticles(replay, entity);
+                }
+
                 if (actors != null)
                 {
                     Integer entityId = actors.get(replay.getId());
@@ -908,6 +918,45 @@ public abstract class BaseFilmController
         {
             entity.getForm().update(entity);
         }
+    }
+
+    /**
+     * Port of vanilla's Entity.spawnSprintingParticles() for replays without an actor entity.
+     * Motion comes from the position delta, because a paused or scrubbed film keeps prev = current.
+     */
+    protected void spawnSprintingParticles(Replay replay, IEntity entity)
+    {
+        World world = entity.getWorld();
+
+        if (world == null || replay.actor.get() || entity.getForm() == null || !entity.isSprinting() || entity.isSneaking())
+        {
+            return;
+        }
+
+        double dx = entity.getX() - entity.getPrevX();
+        double dz = entity.getZ() - entity.getPrevZ();
+        double step = dx * dx + dz * dz;
+
+        if (step < 0.00001D || step > MAX_SPRINT_STEP * MAX_SPRINT_STEP)
+        {
+            return;
+        }
+
+        BlockPos feet = new BlockPos(entity.getX(), entity.getY(), entity.getZ());
+        BlockPos landing = new BlockPos(entity.getX(), entity.getY() - 0.2D, entity.getZ());
+        IBlockState state = world.getBlockState(landing);
+
+        if (world.getBlockState(feet).getMaterial().isLiquid() || state.getRenderType() == EnumBlockRenderType.INVISIBLE)
+        {
+            return;
+        }
+
+        Form form = entity.getForm();
+        double width = form.hitbox.get() ? form.hitboxWidth.get() : 0.6D;
+        double x = entity.getX() + (world.rand.nextDouble() - 0.5D) * width;
+        double z = entity.getZ() + (world.rand.nextDouble() - 0.5D) * width;
+
+        world.spawnParticle(EnumParticleTypes.BLOCK_CRACK, x, entity.getY() + 0.1D, z, dx * -4D, 1.5D, dz * -4D, Block.getStateId(state));
     }
 
     protected void applyReplay(Replay replay, int ticks, IEntity entity)

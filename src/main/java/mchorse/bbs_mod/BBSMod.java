@@ -5,6 +5,7 @@ import net.minecraftforge.fml.common.registry.EntityRegistry;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.event.FMLServerStoppedEvent;
+import net.minecraftforge.fml.common.event.FMLServerStoppingEvent;
 import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
@@ -447,10 +448,18 @@ public class BBSMod
         event.registerServerCommand(new BBSCommands());
     }
 
+    /**
+     * Stopping, not stopped: the worlds are saved before {@link FMLServerStoppedEvent}
+     */
+    @Mod.EventHandler
+    public void serverStopping(FMLServerStoppingEvent event)
+    {
+        actions.reset();
+    }
+
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event)
     {
-        actions.reset();
         ServerNetwork.reset();
         runnables.clear();
     }
@@ -511,6 +520,11 @@ public class BBSMod
     @SubscribeEvent
     public void playerLeft(net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent event)
     {
+        if (event.player instanceof EntityPlayerMP player)
+        {
+            actions.stopFor(player);
+        }
+
         ServerNetwork.disconnect(event.player.getUniqueID());
     }
 

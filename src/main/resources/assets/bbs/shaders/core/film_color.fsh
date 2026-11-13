@@ -29,6 +29,28 @@ vec3 toSRGB(vec3 color)
     return sign(color) * srgb;
 }
 
+/* The W3C "color" blend mode: the hue and saturation of the tint with the
+ * luminance of the source, so black stays black and white stays white. */
+vec3 colorize(vec3 color, vec3 tint)
+{
+    float luma = clamp(dot(color, LUMA), 0.0, 1.0);
+    vec3 result = tint + (luma - dot(tint, LUMA));
+    float low = min(result.r, min(result.g, result.b));
+    float high = max(result.r, max(result.g, result.b));
+
+    if (low < 0.0)
+    {
+        result = luma + (result - luma) * luma / max(luma - low, 0.0001);
+    }
+
+    if (high > 1.0)
+    {
+        result = luma + (result - luma) * (1.0 - luma) / max(high - luma, 0.0001);
+    }
+
+    return result;
+}
+
 vec3 shiftHue(vec3 color, float degrees)
 {
     float high = max(color.r, max(color.g, color.b));
@@ -218,6 +240,10 @@ void main()
         float saturation = clamp((high - low) / max(abs(high), 0.0001), 0.0, 1.0);
 
         color = mix(vec3(dot(color, LUMA)), color, 1.0 + Parameters.x * (1.0 - saturation));
+    }
+    else if (FilterType == 8)
+    {
+        color = colorize(color, Parameters);
     }
 
     vec3 result = mix(source.rgb, color, Strength);

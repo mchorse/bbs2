@@ -353,10 +353,12 @@ public class ServerNetwork
             else
             {
                 ActionRecorder recorder = BBSMod.getActions().stopRecording(player);
-                Clips clips = recorder.composeClips();
 
-                /* Send recorded clips to the client */
-                sendRecordedActions(player, filmId, replayId, tick, clips);
+                /* Null when the stop arrives twice, or after a disconnect */
+                if (recorder != null)
+                {
+                    sendRecordedActions(player, filmId, replayId, tick, recorder.composeClips());
+                }
             }
         });
     }

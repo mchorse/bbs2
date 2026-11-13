@@ -14,8 +14,13 @@ public class UIKeyframeValueContextMenu extends UIContextMenu
 
     public UIKeyframeValueContextMenu(UIElement... fields)
     {
+        this(WIDTH, fields);
+    }
+
+    public UIKeyframeValueContextMenu(int width, UIElement... fields)
+    {
         this.column = UI.column(UIConstants.MARGIN, UIConstants.SCROLL_PADDING, fields);
-        this.column.relative(this).w(WIDTH);
+        this.column.relative(this).w(width);
 
         this.add(this.column);
         this.column.resize();

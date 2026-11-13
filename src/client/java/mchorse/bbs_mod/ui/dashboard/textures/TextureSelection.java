@@ -133,6 +133,21 @@ public class TextureSelection
         this.invalidate();
     }
 
+    public void invert()
+    {
+        boolean[][] mask = this.toMask();
+
+        for (int x = 0; x < this.w; x++)
+        {
+            for (int y = 0; y < this.h; y++)
+            {
+                mask[x][y] = !mask[x][y];
+            }
+        }
+
+        this.set(mask);
+    }
+
     public void apply(boolean[][] mask, boolean subtract)
     {
         boolean[][] merged = this.toMask();

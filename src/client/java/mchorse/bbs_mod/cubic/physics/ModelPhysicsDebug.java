@@ -94,9 +94,7 @@ public final class ModelPhysicsDebug
         float windMagnitude = PhysicsForces.prepareWind(compiled.wind(), 1F, windDir);
         Matrix4f matrix = new Matrix4f(stack.peek().getPositionMatrix());
         Matrix4f inverse = windMagnitude > 0F ? new Matrix4f(matrix).invert() : null;
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
-
-        builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+        BufferBuilder builder = DebugOverlay.begin();
 
         for (ModelPhysicsCache.CompiledChain chain : compiled.chains())
         {
@@ -118,7 +116,7 @@ public final class ModelPhysicsDebug
             }
         }
 
-        Draw.drawBuffer(builder);
+        DebugOverlay.end(builder);
 
         stack.pop();
 

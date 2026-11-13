@@ -10,21 +10,22 @@ import mchorse.bbs_mod.camera.clips.misc.AudioClip;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
+import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import mchorse.bbs_mod.utils.NativeBuffers;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 
 public class AudioRenderer
 {
     private static final float WAVEFORM_PAST_BRIGHTNESS = 0.45F;
     private static final int WAVEFORM_PLAYHEAD_COLOR = 0xff57f52a;
+    private static final int EXPORT_CHANNELS = 2;
+    private static final int EXPORT_BLOCK = 1 << 16;
 
     /**
      * One preview bar with every audible clip layered in the same strip, using the same scrolling window as
@@ -264,10 +265,14 @@ public class AudioRenderer
         }
     }
 
+    /**
+     * Mix the enabled audio clips into a 16-bit stereo WAV file. When from and to are a valid range
+     * (in seconds), only that range is written.
+     */
     public static boolean renderAudio(File file, List<AudioClip> clips, int totalDuration, int sampleRate, float from, float to)
     {
-        float total = totalDuration / 20F;
-        Map<AudioClip, Wave> map = new HashMap<>();
+        List<AudioClip> mixed = new ArrayList<>();
+        List<Wave> waves = new ArrayList<>();
 
         for (AudioClip clip : clips)
         {
@@ -280,41 +285,10 @@ public class AudioRenderer
             {
                 Wave wave = AudioReader.read(BBSMod.getProvider(), clip.audio.get());
 
-                map.put(clip, wave);
-            }
-            catch (Exception e)
-            {
-                e.printStackTrace();
-            }
-        }
-
-        if (map.isEmpty())
-        {
-            return false;
-        }
-
-        int byteRate = sampleRate * 2;
-        int totalBytes = (int) Math.ceil(total * byteRate);
-        /* Ensure the buffer size is large enough to hold all
-         * audio data and maintain byte alignment. */
-        byte[] bytes = new byte[totalBytes + (totalBytes % 2)];
-        Wave finalWave = new Wave(1, 1, sampleRate, 16, bytes);
-        ByteBuffer buffer = NativeBuffers.memAlloc(2);
-
-        for (AudioClip clip : clips)
-        {
-            try
-            {
-                Wave wave = map.get(clip);
-
-                if (wave != null)
+                if (wave != null && wave.numChannels > 0 && wave.data.length > 0)
                 {
-                    finalWave.add(buffer, wave,
-                        TimeUtils.toSeconds(clip.tick.get()),
-                        TimeUtils.toSeconds(clip.offset.get()),
-                        TimeUtils.toSeconds(clip.duration.get()),
-                        clip.volume.get()
-                    );
+                    mixed.add(clip);
+                    waves.add(wave.getBytesPerSample() == 2 ? wave : wave.convertTo16());
                 }
             }
             catch (Exception e)
@@ -323,16 +297,49 @@ public class AudioRenderer
             }
         }
 
-        NativeBuffers.memFree(buffer);
+        if (mixed.isEmpty())
+        {
+            return false;
+        }
+
+        int totalFrames = (int) Math.ceil(totalDuration / 20D * sampleRate);
+        int start = 0;
+        int end = totalFrames;
+
+        if (from != to && from >= 0 && to >= 0)
+        {
+            start = MathUtils.clamp((int) Math.floor(Math.min(from, to) * sampleRate), 0, totalFrames);
+            end = MathUtils.clamp((int) Math.ceil(Math.max(from, to) * sampleRate), start, totalFrames);
+        }
+
+        byte[] bytes = new byte[(end - start) * EXPORT_CHANNELS * 2];
+        float[] block = new float[EXPORT_BLOCK * EXPORT_CHANNELS];
+
+        /* Clips are summed in float and clamped once, as OpenAL does when it plays them in game */
+        for (int blockStart = start; blockStart < end; blockStart += EXPORT_BLOCK)
+        {
+            int blockEnd = Math.min(blockStart + EXPORT_BLOCK, end);
+            int out = (blockStart - start) * EXPORT_CHANNELS * 2;
+
+            Arrays.fill(block, 0F);
+
+            for (int i = 0; i < mixed.size(); i++)
+            {
+                mixClip(block, blockStart, blockEnd, mixed.get(i), waves.get(i), sampleRate);
+            }
+
+            for (int i = 0, c = (blockEnd - blockStart) * EXPORT_CHANNELS; i < c; i++)
+            {
+                int sample = Math.round(MathUtils.clamp(block[i], -1F, 1F) * Short.MAX_VALUE);
+
+                bytes[out + i * 2] = (byte) sample;
+                bytes[out + i * 2 + 1] = (byte) (sample >> 8);
+            }
+        }
 
         try
         {
-            if (from != to && (from >= 0 && to >= 0))
-            {
-                finalWave = finalWave.excerptMono(from, to);
-            }
-
-            WaveWriter.write(file, finalWave);
+            WaveWriter.write(file, new Wave(1, EXPORT_CHANNELS, sampleRate, 16, bytes));
 
             return true;
         }
@@ -342,6 +349,60 @@ public class AudioRenderer
         }
 
         return false;
+    }
+
+    /**
+     * Add one clip to the output frames [blockStart, blockEnd). The source position is computed
+     * for each frame in double precision from the clip start, so it does not lose precision late in
+     * long clips, and every read starts on a whole source frame, so stereo channels stay in place.
+     */
+    private static void mixClip(float[] block, int blockStart, int blockEnd, AudioClip clip, Wave wave, int sampleRate)
+    {
+        int clipStart = (int) Math.round(clip.tick.get() / 20D * sampleRate);
+        int clipEnd = (int) Math.round((clip.tick.get() + clip.duration.get()) / 20D * sampleRate);
+        int first = Math.max(blockStart, clipStart);
+        int last = Math.min(blockEnd, clipEnd);
+        int channels = wave.numChannels;
+        int frames = wave.data.length / (channels * 2);
+        double ratio = wave.sampleRate / (double) sampleRate;
+        double shift = clip.offset.get() / 20D * wave.sampleRate;
+        float gain = clip.volume.get() / 32768F;
+
+        for (int frame = first; frame < last; frame++)
+        {
+            double position = shift + (frame - clipStart) * ratio;
+
+            /* A negative offset starts the audio later in the clip */
+            if (position < 0D)
+            {
+                continue;
+            }
+
+            int a = (int) position;
+
+            if (a >= frames)
+            {
+                break;
+            }
+
+            int b = Math.min(a + 1, frames - 1);
+            float fraction = (float) (position - a);
+            int out = (frame - blockStart) * EXPORT_CHANNELS;
+
+            for (int channel = 0; channel < EXPORT_CHANNELS; channel++)
+            {
+                int source = Math.min(channel, channels - 1);
+                int sampleA = readSample(wave.data, (a * channels + source) * 2);
+                int sampleB = readSample(wave.data, (b * channels + source) * 2);
+
+                block[out + channel] += (sampleA + (sampleB - sampleA) * fraction) * gain;
+            }
+        }
+    }
+
+    private static int readSample(byte[] data, int index)
+    {
+        return (short) ((data[index] & 0xFF) | (data[index + 1] << 8));
     }
 
     @Desugar

@@ -224,7 +224,11 @@ public class ShaderProgram implements AutoCloseable
         }
 
         GlStateManager.setActiveTexture(binding.activeTexture);
+        this.uploadUniforms();
+    }
 
+    public void uploadUniforms()
+    {
         for (Uniform uniform : this.uniforms.values())
         {
             uniform.upload();

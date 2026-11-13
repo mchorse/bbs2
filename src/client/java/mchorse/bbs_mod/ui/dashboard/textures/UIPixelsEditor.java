@@ -100,6 +100,11 @@ public class UIPixelsEditor extends UICanvasEditor
         this.keys().register(Keys.UNDO, this::undo).inside().active(editing).category(category);
         this.keys().register(Keys.REDO, this::redo).inside().active(editing).category(category);
         this.keys().register(Keys.PIXEL_DESELECT, this::clearSelection).inside().active(editing).category(category);
+        this.keys().register(Keys.PIXEL_INVERT_SELECTION, () ->
+        {
+            this.invertSelection();
+            UIUtils.playClick();
+        }).inside().active(editing).category(category);
         this.keys().register(Keys.PIXEL_VIEW_ALL, this::resetView).inside().label(UIKeys.TEXTURES_KEYS_VIEW_ALL).category(category);
 
         this.setEditing(false);
@@ -108,6 +113,14 @@ public class UIPixelsEditor extends UICanvasEditor
     public void clearSelection()
     {
         this.recordSelectionChange(this.selection::clear);
+    }
+
+    public void invertSelection()
+    {
+        if (this.editing)
+        {
+            this.recordSelectionChange(this.selection::invert);
+        }
     }
 
     public void recordSelectionChange(Runnable mutation)

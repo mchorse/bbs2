@@ -1369,6 +1369,13 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
      */
     private void updateLogic(UIContext context)
     {
+        Film film = this.getData();
+
+        if (film != null)
+        {
+            film.heldCameraClip = this.isRunning() ? null : this.cameraEditor.getClip();
+        }
+
         /* Loop fixture */
         if (BBSSettings.editorLoop.get() && this.isRunning())
         {

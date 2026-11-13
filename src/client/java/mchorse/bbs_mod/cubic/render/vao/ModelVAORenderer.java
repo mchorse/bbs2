@@ -17,14 +17,42 @@ import org.lwjgl.opengl.GL30;
 
 public class ModelVAORenderer
 {
+    private static final String[] SAMPLERS = new String[12];
+
+    private static int savedVAO;
+    private static int savedElementArrayBuffer;
+    private static int savedMatrixMode;
+    private static boolean legacy;
+
+    static
+    {
+        for (int i = 0; i < SAMPLERS.length; i++)
+        {
+            SAMPLERS[i] = "Sampler" + i;
+        }
+    }
+
     public static void render(ShaderProgram shader, IModelVAO modelVAO, MatrixStack stack, float r, float g, float b, float a, int light, int overlay)
     {
-        int currentVAO = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
-        int currentElementArrayBuffer = GL11.glGetInteger(GL15.GL_ELEMENT_ARRAY_BUFFER_BINDING);
+        begin(shader, stack);
+        modelVAO.render(shader.getFormat(), r, g, b, a, light, overlay);
+        end(shader);
+    }
 
-        if (BBSRendering.isWorldShadersEnabled())
+    /**
+     * Binds the shader for one or more VAO draws with the same matrices. Every begin()
+     * must be closed with {@link #end(ShaderProgram)} before the next begin(). With world
+     * shaders, the shader is not bound: the matrices go to the fixed-function stack instead.
+     */
+    public static void begin(ShaderProgram shader, MatrixStack stack)
+    {
+        savedVAO = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+        savedElementArrayBuffer = GL11.glGetInteger(GL15.GL_ELEMENT_ARRAY_BUFFER_BINDING);
+        legacy = BBSRendering.isWorldShadersEnabled();
+
+        if (legacy)
         {
-            int mode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+            savedMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
 
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPushMatrix();
@@ -35,34 +63,49 @@ public class ModelVAORenderer
 
                 stack.peek().getPositionMatrix().get(matrix);
                 GL11.glMultMatrix(matrix);
-                modelVAO.render(shader.getFormat(), r, g, b, a, light, overlay);
-            }
-            finally
-            {
-                GL11.glPopMatrix();
-                GL11.glMatrixMode(mode);
-                GL30.glBindVertexArray(currentVAO);
-                GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, currentElementArrayBuffer);
             }
 
             return;
         }
 
         setupUniforms(stack, shader);
-
         shader.bind();
-        modelVAO.render(shader.getFormat(), r, g, b, a, light, overlay);
-        shader.unbind();
-
-        GL30.glBindVertexArray(currentVAO);
-        GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, currentElementArrayBuffer);
     }
+
+    /**
+     * Uploads the uniforms that changed since the shader was bound. The shader must be the
+     * bound one, because glUniform writes to the current program.
+     */
+    public static void uploadUniforms(ShaderProgram shader)
+    {
+        if (!legacy)
+        {
+            shader.uploadUniforms();
+        }
+    }
+
+    public static void end(ShaderProgram shader)
+    {
+        if (legacy)
+        {
+            GL11.glPopMatrix();
+            GL11.glMatrixMode(savedMatrixMode);
+        }
+        else
+        {
+            shader.unbind();
+        }
+
+        GL30.glBindVertexArray(savedVAO);
+        GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, savedElementArrayBuffer);
+    }
+
 
     public static void setupUniforms(MatrixStack stack, ShaderProgram shader)
     {
-        for (int i = 0; i < 12; i++)
+        for (int i = 0; i < SAMPLERS.length; i++)
         {
-            shader.addSampler("Sampler" + i, RenderSystem.getShaderTexture(i));
+            shader.addSampler(SAMPLERS[i], RenderSystem.getShaderTexture(i));
         }
 
         if (shader.projectionMat != null)

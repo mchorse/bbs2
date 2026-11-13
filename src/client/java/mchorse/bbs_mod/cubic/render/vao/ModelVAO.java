@@ -30,6 +30,11 @@ public class ModelVAO implements IModelVAO
     private int midTexCoordBuffer;
     private final List<Part> parts = new ArrayList<>();
 
+    private boolean legacy;
+    private final float[] legacyColor = new float[4];
+    private int legacyLight;
+    private float[] savedColor;
+
     public static boolean isShadersEnabled()
     {
         return BBSRendering.isShaderPackEnabled();
@@ -143,9 +148,22 @@ public class ModelVAO implements IModelVAO
 
     private void render(VertexFormat format, float r, float g, float b, float a, int light, int overlay, int first, int count)
     {
-        if (BBSRendering.isWorldShadersEnabled())
+        this.bind(format, r, g, b, a, light, overlay);
+        this.draw(first, count);
+        this.unbind();
+    }
+
+    public void bind(VertexFormat format, float r, float g, float b, float a, int light, int overlay)
+    {
+        this.legacy = BBSRendering.isWorldShadersEnabled();
+
+        if (this.legacy)
         {
-            LegacyModelRenderer.draw(new MatrixStack(), this.vertexBuffer, this.normalBuffer, this.texCoordBuffer, this.tangentsBuffer, this.midTexCoordBuffer, first, count, r, g, b, a, light);
+            this.legacyColor[0] = r;
+            this.legacyColor[1] = g;
+            this.legacyColor[2] = b;
+            this.legacyColor[3] = a;
+            this.legacyLight = light;
 
             return;
         }
@@ -155,19 +173,19 @@ public class ModelVAO implements IModelVAO
 
         /* NVIDIA aliases generic attribute 3 with gl_Color, so the attributes below
          * corrupt the current color behind GlStateManager's cache */
-        float[] color = RenderSystem.getLegacyColor();
+        this.savedColor = RenderSystem.getLegacyColor();
 
         GL30.glBindVertexArray(vao);
 
         if (vao == this.vao)
         {
             GL20.glVertexAttrib4f(Attributes.COLOR, r, g, b, a);
-            GL30.glVertexAttribI2i(Attributes.OVERLAY_UV, overlay & '\uffff', overlay >> 16 & '\uffff');
-            GL30.glVertexAttribI2i(Attributes.LIGHTMAP_UV, light & '\uffff', light >> 16 & '\uffff');
+            GL30.glVertexAttribI2i(Attributes.OVERLAY_UV, overlay & '￿', overlay >> 16 & '￿');
+            GL30.glVertexAttribI2i(Attributes.LIGHTMAP_UV, light & '￿', light >> 16 & '￿');
         }
         else
         {
-            GL30.glVertexAttribI2i(2, light & '\uffff', light >> 16 & '\uffff');
+            GL30.glVertexAttribI2i(2, light & '￿', light >> 16 & '￿');
             GL20.glVertexAttrib4f(3, r, g, b, a);
         }
 
@@ -176,17 +194,37 @@ public class ModelVAO implements IModelVAO
 
         if (hasShaders) GL20.glEnableVertexAttribArray(Attributes.TANGENTS);
         else GL20.glDisableVertexAttribArray(Attributes.TANGENTS);
+    }
+
+    public void draw(int first, int count)
+    {
+        if (this.legacy)
+        {
+            LegacyModelRenderer.draw(new MatrixStack(), this.vertexBuffer, this.normalBuffer, this.texCoordBuffer, this.tangentsBuffer, this.midTexCoordBuffer, first, count, this.legacyColor[0], this.legacyColor[1], this.legacyColor[2], this.legacyColor[3], this.legacyLight);
+
+            return;
+        }
 
         GL11.glDrawArrays(GL11.GL_TRIANGLES, first, count);
-        GL30.glBindVertexArray(0);
-        GL11.glColor4f(color[0], color[1], color[2], color[3]);
     }
+
+    public void unbind()
+    {
+        if (this.legacy)
+        {
+            return;
+        }
+
+        GL30.glBindVertexArray(0);
+        GL11.glColor4f(this.savedColor[0], this.savedColor[1], this.savedColor[2], this.savedColor[3]);
+    }
+
 
     public class Part implements IModelVAO
     {
         public final Object element;
-        private final int first;
-        private final int count;
+        public final int first;
+        public final int count;
 
         private Part(Object element, int first, int count)
         {

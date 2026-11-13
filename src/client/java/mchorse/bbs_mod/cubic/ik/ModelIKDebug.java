@@ -90,9 +90,7 @@ public final class ModelIKDebug
 
         if (!controllers.isEmpty())
         {
-            BufferBuilder builder = Tessellator.getInstance().getBuffer();
-
-            builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+            BufferBuilder builder = DebugOverlay.begin();
 
             for (String controller : controllers)
             {
@@ -104,7 +102,7 @@ public final class ModelIKDebug
                 }
             }
 
-            Draw.drawBuffer(builder);
+            DebugOverlay.end(builder);
         }
 
         stack.pop();
@@ -284,9 +282,7 @@ public final class ModelIKDebug
         float dash = unit * DASH;
 
         Matrix4f matrix = stack.peek().getPositionMatrix();
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
-
-        builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+        BufferBuilder builder = DebugOverlay.begin();
 
         DebugOverlay.segment(builder, matrix, thickness, true, dash, pts.get(n - 1), target, goalColor, 0.4F * a);
 
@@ -302,7 +298,7 @@ public final class ModelIKDebug
             DebugOverlay.marker(builder, stack, DebugOverlay.Shape.CUBE, pole, poleRadius(unit), POLE, a);
         }
 
-        Draw.drawBuffer(builder);
+        DebugOverlay.end(builder);
     }
 
     private static Vector3f position(Map<String, PivotFrame> frames, String bone)

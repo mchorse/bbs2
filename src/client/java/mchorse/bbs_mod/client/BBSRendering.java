@@ -14,6 +14,7 @@ import mchorse.bbs_mod.camera.clips.misc.CurveClip;
 import mchorse.bbs_mod.camera.clips.misc.Filter;
 import mchorse.bbs_mod.camera.controller.CameraWorkCameraController;
 import mchorse.bbs_mod.camera.controller.PlayCameraController;
+import mchorse.bbs_mod.cubic.render.DebugOverlay;
 import mchorse.bbs_mod.events.ModelBlockEntityUpdateCallback;
 import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.FilmPostProcessingRenderer;
@@ -397,6 +398,8 @@ public class BBSRendering
             menu.startRenderFrame(mc.getRenderPartialTicks());
         }
 
+        DebugOverlay.startFrame();
+
         renderingWorld = true;
         postProcessingPending = true;
 
@@ -508,7 +511,7 @@ public class BBSRendering
             return;
         }
 
-        Consumer<List<Filter.Pass>> postProcessing = (passes) -> POST_PROCESSING.render(passes, mc.getFramebuffer(), BBSShaders.getFilmColorProgram(), tanHalfFov);
+        Consumer<List<Filter.Pass>> postProcessing = (passes) -> POST_PROCESSING.render(passes, mc.getFramebuffer(), BBSShaders.getFilmColorProgram(), BBSShaders.getFilmBloomProgram(), tanHalfFov);
         Batcher2D batcher = getOverlayBatcher(mc);
 
         if (batcher == null)

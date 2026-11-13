@@ -9,6 +9,7 @@ public class BufferBuilder extends net.minecraft.client.renderer.BufferBuilder i
     private int green;
     private int blue;
     private int alpha;
+    private boolean building;
 
     public BufferBuilder(int capacity)
     {
@@ -17,7 +18,28 @@ public class BufferBuilder extends net.minecraft.client.renderer.BufferBuilder i
 
     public void begin(VertexFormat.DrawMode mode, VertexFormat format)
     {
-        super.begin(mode.gl, format);
+        this.begin(mode.gl, format);
+    }
+
+    @Override
+    public void begin(int glMode, net.minecraft.client.renderer.vertex.VertexFormat format)
+    {
+        super.begin(glMode, format);
+
+        this.building = true;
+    }
+
+    @Override
+    public void finishDrawing()
+    {
+        super.finishDrawing();
+
+        this.building = false;
+    }
+
+    public boolean isBuilding()
+    {
+        return this.building;
     }
 
     @Override
@@ -107,6 +129,19 @@ public class BufferBuilder extends net.minecraft.client.renderer.BufferBuilder i
     public void unfixColor()
     {
         this.fixedColor = false;
+    }
+
+    public BuiltBuffer endNullable()
+    {
+        if (this.getVertexCount() == 0)
+        {
+            this.finishDrawing();
+            this.reset();
+
+            return null;
+        }
+
+        return this.end();
     }
 
     public BuiltBuffer end()

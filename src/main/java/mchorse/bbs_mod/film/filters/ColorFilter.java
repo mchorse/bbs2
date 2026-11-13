@@ -4,10 +4,12 @@ import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.data.types.StringType;
 import mchorse.bbs_mod.settings.values.base.BaseValueGroup;
+import mchorse.bbs_mod.settings.values.core.ValueColor;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.settings.values.core.ValueString;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
+import mchorse.bbs_mod.utils.colors.Color;
 
 public class ColorFilter extends ValueGroup
 {
@@ -47,21 +49,61 @@ public class ColorFilter extends ValueGroup
         {
             for (ColorFilterType.Parameter parameter : type.parameters)
             {
-                this.settings.add(new ValueFloat(parameter.id(), parameter.neutral()));
+                if (parameter.isColor())
+                {
+                    this.settings.add(new ValueColor(parameter.id(), Color.rgb(parameter.color())));
+                }
+                else
+                {
+                    this.settings.add(new ValueFloat(parameter.id(), parameter.neutral()));
+                }
             }
         }
     }
 
-    public float getParameter(int index)
+    /** The shader's three parameter slots, filled in the order of the type's parameters. */
+    public float[] getParameters()
     {
+        float[] values = new float[3];
         ColorFilterType type = this.getType();
+        int slot = 0;
 
-        if (type == null || index >= type.parameters.size())
+        if (type == null)
         {
-            return 0F;
+            return values;
         }
 
-        ColorFilterType.Parameter parameter = type.parameters.get(index);
+        for (ColorFilterType.Parameter parameter : type.parameters)
+        {
+            if (parameter.isColor())
+            {
+                Color color = ((ValueColor) this.settings.get(parameter.id())).get();
+
+                slot = this.putSlot(values, slot, color.r);
+                slot = this.putSlot(values, slot, color.g);
+                slot = this.putSlot(values, slot, color.b);
+            }
+            else
+            {
+                slot = this.putSlot(values, slot, this.getValue(parameter));
+            }
+        }
+
+        return values;
+    }
+
+    private int putSlot(float[] values, int slot, float value)
+    {
+        if (slot < values.length)
+        {
+            values[slot] = value;
+        }
+
+        return slot + 1;
+    }
+
+    private float getValue(ColorFilterType.Parameter parameter)
+    {
         float value = ((ValueFloat) this.settings.get(parameter.id())).get();
 
         return Float.isFinite(value) ? value : parameter.neutral();
@@ -83,9 +125,9 @@ public class ColorFilter extends ValueGroup
             return false;
         }
 
-        for (int i = 0; i < type.parameters.size(); i++)
+        for (ColorFilterType.Parameter parameter : type.parameters)
         {
-            if (this.getParameter(i) != type.parameters.get(i).neutral())
+            if (parameter.isColor() || this.getValue(parameter) != parameter.neutral())
             {
                 return true;
             }

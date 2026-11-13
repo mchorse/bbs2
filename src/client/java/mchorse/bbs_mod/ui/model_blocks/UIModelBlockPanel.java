@@ -15,6 +15,7 @@ import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
+import mchorse.bbs_mod.cubic.render.DebugOverlay;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.Draw;
@@ -897,6 +898,8 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         /* Pick first (UI pass): the stencil must be read before the visual's hover
          * (gizmo.update / renderGizmoHover both consume the picked index). */
         this.renderGizmoStencilInterface(context);
+
+        DebugOverlay.renderInterface(context, this.getGizmoArea());
 
         if (this.canShowGizmo())
         {

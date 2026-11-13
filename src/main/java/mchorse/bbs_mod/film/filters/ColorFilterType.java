@@ -16,7 +16,9 @@ public enum ColorFilterType
     LEVELS("levels", 4, new Parameter("black_point", 0F), new Parameter("white_point", 1F), new Parameter("gamma", 1F)),
     VIBRANCE("vibrance", 5, new Parameter("vibrance", 0F)),
     FISH_EYE("fish_eye", 6, new Parameter("distortion", 0F), new Parameter("zoom", 1F), new Parameter("softness", 0F)),
-    CHROMATIC_ABERRATION("chromatic_aberration", 7, new Parameter("amount", 0F), new Parameter("falloff", 1F));
+    CHROMATIC_ABERRATION("chromatic_aberration", 7, new Parameter("amount", 0F), new Parameter("falloff", 1F)),
+    COLORIZE("colorize", 8, Parameter.color("color", 0xe0a060)),
+    BLOOM("bloom", 9, new Parameter("intensity", 0F), new Parameter("threshold", 0.8F), new Parameter("radius", 0.7F));
 
     private static final List<ColorFilterType> TYPES = CollectionUtils.immutableList(values());
 
@@ -44,9 +46,27 @@ public enum ColorFilterType
         this.parameters = CollectionUtils.immutableList(parameters);
     }
 
+    /**
+     * A float parameter takes one shader slot. A color parameter ({@code color} is not null)
+     * takes three (RGB) and has no neutral value, so a filter with it always changes the image.
+     */
     @Desugar
-    public record Parameter(String id, float neutral)
+    public record Parameter(String id, float neutral, Integer color)
     {
+        public Parameter(String id, float neutral)
+        {
+            this(id, neutral, null);
+        }
+
+        public static Parameter color(String id, int rgb)
+        {
+            return new Parameter(id, 0F, rgb);
+        }
+
+        public boolean isColor()
+        {
+            return this.color != null;
+        }
 
         @Override
         public boolean equals(Object object)
@@ -64,7 +84,8 @@ public enum ColorFilterType
             Parameter other = (Parameter) object;
 
             return Objects.equals(this.id, other.id)
-                && Float.compare(this.neutral, other.neutral) == 0;
+                && Float.compare(this.neutral, other.neutral) == 0
+                && Objects.equals(this.color, other.color);
         }
     }
 }

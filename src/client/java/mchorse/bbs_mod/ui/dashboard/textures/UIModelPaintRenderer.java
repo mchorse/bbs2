@@ -546,6 +546,12 @@ public class UIModelPaintRenderer extends UIFormRenderer
         }
 
         @Override
+        public boolean preparesParts()
+        {
+            return !this.preview;
+        }
+
+        @Override
         public boolean prepare(String material, Object part)
         {
             boolean selected = UIModelPaintRenderer.this.panel.isTargetMaterial(material);

@@ -225,7 +225,7 @@ public final class CommonHooks
     {
         if (world instanceof WorldServer)
         {
-            BBSMod.getActions().changedBlock(pos, world.getBlockState(pos), world.getTileEntity(pos));
+            BBSMod.getActions().changedBlock((WorldServer) world, pos);
         }
     }
 

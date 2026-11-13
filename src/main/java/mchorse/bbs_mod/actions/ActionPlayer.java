@@ -40,7 +40,6 @@ public class ActionPlayer
     public PlayerType type;
 
     public boolean syncing;
-    public boolean stopDamage = true;
     private boolean requestRefresh;
     private long refreshAt;
 
@@ -160,6 +159,11 @@ public class ActionPlayer
     public WorldServer getWorld()
     {
         return this.world;
+    }
+
+    public boolean isPlayedBy(EntityPlayerMP player)
+    {
+        return this.serverPlayer != null && player != null && this.serverPlayer.getUniqueID().equals(player.getUniqueID());
     }
 
     public void apply(EntityLivingBase actor, Replay replay, float tick, boolean ticking)
@@ -396,10 +400,7 @@ public class ActionPlayer
 
     private void refresh()
     {
-        ActionManager actions = BBSMod.getActions();
-
-        actions.stopDamage(this.world);
-        actions.trackDamage(this.world);
+        BBSMod.getActions().restoreDamage(this.world);
         this.updateReplayEntities();
 
         int t = this.tick;
@@ -421,6 +422,9 @@ public class ActionPlayer
                 value.setDead();
             }
         }
+
+        /* Every end of playback comes through here. A second release does nothing */
+        BBSMod.getActions().stopDamage(this.world, this);
 
         if (this.type == PlayerType.NORMAL && this.serverPlayer != null && this.film.getFirstPersonReplay() != null)
         {

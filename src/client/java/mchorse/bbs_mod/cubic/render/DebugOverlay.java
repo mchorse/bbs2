@@ -1,13 +1,26 @@
 package mchorse.bbs_mod.cubic.render;
 
 import mchorse.bbs_mod.bobj.BOBJBone;
+import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.MatrixStack;
+import mchorse.bbs_mod.graphics.RenderStates;
+import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.graphics.VertexSorter;
 import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import mchorse.bbs_mod.graphics.vertex.BufferRenderer;
+import mchorse.bbs_mod.graphics.vertex.Tessellator;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
+import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.AreaViewport;
+import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -17,14 +30,118 @@ import org.joml.Vector3f;
  * lines, and markers. Everything is emitted through the given matrix from raw vertices
  * and cross-product bases, because {@code Draw.fillBoxTo}'s camera-convention angles
  * diverge under the model stack.
+ *
+ * <p>In the world pass, the overlay is collected into one buffer and an editor viewport
+ * draws it later in the UI pass ({@link #renderInterface}), in the same space as the
+ * gizmo. When no viewport drew it in the previous frame, it draws in the world.</p>
  */
 public final class DebugOverlay
 {
     private static final float FALLBACK_UNIT = 0.25F;
     private static final float EPS = 1.0e-6F;
 
+    private static final BufferBuilder DEFERRED = new BufferBuilder(4096);
+    private static final Matrix4f DEFERRED_PROJECTION = new Matrix4f();
+
+    private static boolean deferring;
+    private static boolean claimed;
+
     private DebugOverlay()
     {}
+
+    /**
+     * Called at the start of the world pass. The overlay is deferred to the UI pass
+     * only when a viewport drew it in the previous frame.
+     */
+    public static void startFrame()
+    {
+        discard();
+
+        deferring = claimed;
+        claimed = false;
+    }
+
+    /** A POSITION_COLOR triangles buffer to emit overlay geometry into. Finish it with {@link #end}. */
+    public static BufferBuilder begin()
+    {
+        if (deferring && BBSRendering.isRenderingWorld())
+        {
+            if (!DEFERRED.isBuilding())
+            {
+                DEFERRED_PROJECTION.set(RenderSystem.getProjectionMatrix());
+                DEFERRED.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+            }
+
+            return DEFERRED;
+        }
+
+        BufferBuilder builder = Tessellator.getInstance().getBuffer();
+
+        builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+
+        return builder;
+    }
+
+    public static void end(BufferBuilder builder)
+    {
+        if (builder != DEFERRED)
+        {
+            Draw.drawBuffer(builder);
+        }
+    }
+
+    /**
+     * Draw the overlay collected in this frame's world pass over the viewport {@code area},
+     * with the projection the world was rendered with. A viewport must call this every
+     * frame (also when it has nothing to draw), else the overlay goes back to the world pass.
+     */
+    public static void renderInterface(UIContext context, Area area)
+    {
+        claimed = true;
+
+        BufferBuilder.BuiltBuffer built = DEFERRED.isBuilding() ? DEFERRED.endNullable() : null;
+
+        if (built == null)
+        {
+            return;
+        }
+
+        context.batcher.flush();
+
+        MatrixStackUtils.cacheMatrices();
+        RenderSystem.setProjectionMatrix(DEFERRED_PROJECTION, VertexSorter.BY_Z);
+        AreaViewport.apply(context, area);
+
+        RenderSystem.disableDepthTest();
+        RenderSystem.disableCull();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShader(BBSShaders::getPositionColorProgram);
+
+        BufferRenderer.drawWithGlobalProgram(built);
+
+        RenderSystem.enableCull();
+        RenderSystem.enableDepthTest();
+
+        AreaViewport.restore();
+        MatrixStackUtils.restoreMatrices();
+
+        /* Leave the depth state the UI expects after a 3D interlude, same as the gizmo */
+        RenderStates.depthAlways();
+    }
+
+    private static void discard()
+    {
+        if (DEFERRED.isBuilding())
+        {
+            BufferBuilder.BuiltBuffer built = DEFERRED.endNullable();
+
+            if (built != null)
+            {
+                built.release();
+            }
+        }
+    }
 
     /**
      * The average REST bone length of the whole rig, so every marker on a model has the
