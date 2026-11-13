@@ -29,6 +29,7 @@ import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.Scroll;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
+import mchorse.bbs_mod.ui.utils.TimelineSnap;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
@@ -1471,7 +1472,7 @@ public class UIClips extends UIElement
     {
         if (this.scrubbing)
         {
-            this.delegate.setCursor(this.fromGraphX(mouseX));
+            this.delegate.setCursor(this.getScrubTick(mouseX));
         }
         else if (this.selectingLoop == 0)
         {
@@ -1713,6 +1714,28 @@ public class UIClips extends UIElement
         clip.tick.set(newTick);
         clip.duration.set(newDuration);
         clip.layer.set(newLayer);
+    }
+
+    private int getScrubTick(int mouseX)
+    {
+        int tick = this.fromGraphX(mouseX);
+
+        if (!Window.isShiftPressed())
+        {
+            return tick;
+        }
+
+        TimelineSnap snap = new TimelineSnap((value) -> this.toGraphX((int) value), mouseX, tick);
+
+        this.markers.addSnapPoints(snap);
+
+        for (Clip clip : this.clips.get())
+        {
+            snap.add(clip.tick.get());
+            snap.add(clip.tick.get() + clip.duration.get());
+        }
+
+        return (int) snap.get();
     }
 
     private int snap(int tick)

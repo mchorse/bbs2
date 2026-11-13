@@ -54,7 +54,7 @@ public class UIAnimationStateKeyframes extends UIKeyframes
     {
         if (this.editor != null)
         {
-            this.editor.setCursor(Math.max(0, (int) Math.round(this.fromGraphX(context.mouseX))));
+            this.editor.setCursor(Math.max(0, (int) Math.round(this.getScrubTick(context.mouseX))));
         }
     }
 
