@@ -12,7 +12,8 @@ public enum ColorFilterType
     VIBRANCE("vibrance", 5, new Parameter("vibrance", 0F)),
     FISH_EYE("fish_eye", 6, new Parameter("distortion", 0F), new Parameter("zoom", 1F), new Parameter("softness", 0F)),
     CHROMATIC_ABERRATION("chromatic_aberration", 7, new Parameter("amount", 0F), new Parameter("falloff", 1F)),
-    COLORIZE("colorize", 8, Parameter.color("color", 0xe0a060));
+    COLORIZE("colorize", 8, Parameter.color("color", 0xe0a060)),
+    BLOOM("bloom", 9, new Parameter("intensity", 0F), new Parameter("threshold", 0.8F), new Parameter("radius", 0.7F));
 
     private static final List<ColorFilterType> TYPES = List.of(values());
 

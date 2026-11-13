@@ -510,7 +510,7 @@ public class BBSRendering
             return;
         }
 
-        Consumer<List<Filter.Pass>> postProcessing = (passes) -> POST_PROCESSING.render(passes, mc.getFramebuffer(), BBSShaders.getFilmColorProgram(), tanHalfFov);
+        Consumer<List<Filter.Pass>> postProcessing = (passes) -> POST_PROCESSING.render(passes, mc.getFramebuffer(), BBSShaders.getFilmColorProgram(), BBSShaders.getFilmBloomProgram(), tanHalfFov);
         Batcher2D batcher = getOverlayBatcher(mc);
 
         if (batcher == null)
