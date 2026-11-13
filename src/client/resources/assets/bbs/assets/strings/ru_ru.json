@@ -973,6 +973,8 @@
 	"bbs.ui.forms.editors.extruded.title": "Выпуклый",
 	"bbs.ui.forms.editors.framebuffer.height": "Высота",
 	"bbs.ui.forms.editors.framebuffer.resolution": "Разрешение",
+	"bbs.ui.forms.editors.framebuffer.specular": "Блики (_s)",
+	"bbs.ui.forms.editors.framebuffer.specular_tooltip": "Передаёт текстуры _s частей тела в шейдер пак",
 	"bbs.ui.forms.editors.framebuffer.title": "Настройки буфера кадра",
 	"bbs.ui.forms.editors.framebuffer.width": "Ширина",
 	"bbs.ui.forms.editors.general": "Общие",

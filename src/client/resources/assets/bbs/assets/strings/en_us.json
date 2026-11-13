@@ -973,6 +973,8 @@
 	"bbs.ui.forms.editors.extruded.title": "Extruded",
 	"bbs.ui.forms.editors.framebuffer.height": "Height",
 	"bbs.ui.forms.editors.framebuffer.resolution": "Resolution",
+	"bbs.ui.forms.editors.framebuffer.specular": "Specular (_s)",
+	"bbs.ui.forms.editors.framebuffer.specular_tooltip": "Send the _s textures of the body parts to the shader pack",
 	"bbs.ui.forms.editors.framebuffer.title": "Framebuffer options",
 	"bbs.ui.forms.editors.framebuffer.width": "Width",
 	"bbs.ui.forms.editors.general": "General",

@@ -33,6 +33,10 @@ public class IrisTextureWrapperLoader implements PBRTextureLoader
             pbrTextureConsumer.acceptNormalTexture(new IrisTextureWrapper(normalKey, this.defaultNormalTexture, wrapper.index));
             pbrTextureConsumer.acceptSpecularTexture(new IrisTextureWrapper(specularKey, this.defaultSpecularTexture, wrapper.index));
         }
+        else if (abstractTexture instanceof IrisFramebufferTexture framebuffer)
+        {
+            pbrTextureConsumer.acceptSpecularTexture(new IrisFramebufferTexture.Specular(framebuffer, this.defaultSpecularTexture));
+        }
     }
 
     private Link createPrefixedCopy(Link link, String suffix)

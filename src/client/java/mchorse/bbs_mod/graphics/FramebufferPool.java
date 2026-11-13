@@ -25,7 +25,54 @@ public class FramebufferPool
     {
         Texture texture = framebuffer.getMainTexture();
 
-        return (long) texture.width * texture.height * 8L;
+        return (long) texture.width * texture.height * (4L * framebuffer.textures.size() + 4L);
+    }
+
+    /**
+     * The second colour attachment, created on first use, that {@link SpecularCapture}
+     * writes the specular texels into.
+     */
+    public static Texture getSpecularTexture(Framebuffer framebuffer)
+    {
+        if (framebuffer.textures.size() > 1)
+        {
+            return framebuffer.textures.get(1);
+        }
+
+        Texture main = framebuffer.getMainTexture();
+        int previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        int previousRead = RenderStates.getReadFramebufferBinding();
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+
+        try
+        {
+            Texture texture = createColorTexture(main.width, main.height);
+
+            framebuffer.attach(texture, GL30.GL_COLOR_ATTACHMENT1);
+
+            return texture;
+        }
+        finally
+        {
+            RenderSystem.bindTextureForSetup(previousTexture);
+            RenderStates.bindDrawFramebuffer(previousDraw);
+            RenderStates.bindReadFramebuffer(previousRead);
+        }
+    }
+
+    private static Texture createColorTexture(int width, int height)
+    {
+        /* Storage goes in before attaching: some Intel drivers do not revalidate
+         * an attachment whose image gets defined after it was attached. */
+        Texture texture = new Texture();
+
+        texture.setSize(width, height);
+        texture.setFilter(TextureFilter.NEAREST);
+        texture.setWrap(TextureWrap.CLAMP_TO_EDGE);
+        RenderSystem.texParameter(texture.target, GL30.GL_TEXTURE_BASE_LEVEL, 0);
+        RenderSystem.texParameter(texture.target, GL30.GL_TEXTURE_MAX_LEVEL, 0);
+
+        return texture;
     }
 
     private static Framebuffer create(int width, int height)
@@ -38,16 +85,7 @@ public class FramebufferPool
 
         try
         {
-            /* Storage goes in before attaching: some Intel drivers do not revalidate
-             * an attachment whose image gets defined after it was attached. */
-            Texture texture = new Texture();
-
-            texture.setSize(width, height);
-            texture.setFilter(TextureFilter.NEAREST);
-            texture.setWrap(TextureWrap.CLAMP_TO_EDGE);
-            RenderSystem.texParameter(texture.target, GL30.GL_TEXTURE_BASE_LEVEL, 0);
-            RenderSystem.texParameter(texture.target, GL30.GL_TEXTURE_MAX_LEVEL, 0);
-
+            Texture texture = createColorTexture(width, height);
             Renderbuffer depth = new Renderbuffer();
 
             depth.resize(width, height);

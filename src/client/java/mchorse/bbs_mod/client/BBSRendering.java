@@ -719,6 +719,26 @@ public class BBSRendering
         IrisUtils.trackTexture(texture);
     }
 
+    public static int getIrisSpecularTexture(int albedo)
+    {
+        if (!iris)
+        {
+            return 0;
+        }
+
+        return IrisUtils.getSpecularTexture(albedo);
+    }
+
+    public static void setFramebufferSpecular(Texture albedo, int specular)
+    {
+        if (!iris)
+        {
+            return;
+        }
+
+        IrisUtils.setFramebufferSpecular(albedo, specular);
+    }
+
     public static float[] calculateTangents(float[] t, float[] v, float[] n, float[] u)
     {
         if (!iris)

@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.cubic.render.vao;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.SpecularCapture;
 import net.minecraft.client.gl.GlUniform;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.render.VertexFormats;
@@ -49,9 +50,16 @@ public class ModelVAORenderer
      */
     public static void uploadUniforms(ShaderProgram shader)
     {
+        boolean substituted = SpecularCapture.restore(shader);
+
         for (GlUniform uniform : shader.uniforms)
         {
             uniform.upload();
+        }
+
+        if (substituted)
+        {
+            SpecularCapture.substitute(shader);
         }
     }
 

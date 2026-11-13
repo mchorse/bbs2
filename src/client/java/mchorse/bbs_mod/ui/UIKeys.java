@@ -584,6 +584,8 @@ public class UIKeys
     public static final IKey FORMS_EDITORS_EXTRUDED_TITLE = L10n.lang("bbs.ui.forms.editors.extruded.title");
     public static final IKey FORMS_EDITORS_FRAMEBUFFER_HEIGHT = L10n.lang("bbs.ui.forms.editors.framebuffer.height");
     public static final IKey FORMS_EDITORS_FRAMEBUFFER_RESOLUTION = L10n.lang("bbs.ui.forms.editors.framebuffer.resolution");
+    public static final IKey FORMS_EDITORS_FRAMEBUFFER_SPECULAR = L10n.lang("bbs.ui.forms.editors.framebuffer.specular");
+    public static final IKey FORMS_EDITORS_FRAMEBUFFER_SPECULAR_TOOLTIP = L10n.lang("bbs.ui.forms.editors.framebuffer.specular_tooltip");
     public static final IKey FORMS_EDITORS_FRAMEBUFFER_TITLE = L10n.lang("bbs.ui.forms.editors.framebuffer.title");
     public static final IKey FORMS_EDITORS_FRAMEBUFFER_WIDTH = L10n.lang("bbs.ui.forms.editors.framebuffer.width");
     public static final IKey FORMS_EDITORS_GENERAL = L10n.lang("bbs.ui.forms.editors.general");

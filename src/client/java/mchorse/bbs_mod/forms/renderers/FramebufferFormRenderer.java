@@ -14,6 +14,7 @@ import mchorse.bbs_mod.forms.renderers.utils.MatrixCacheEntry;
 import mchorse.bbs_mod.graphics.Framebuffer;
 import mchorse.bbs_mod.graphics.FramebufferPool;
 import mchorse.bbs_mod.graphics.RenderStates;
+import mchorse.bbs_mod.graphics.SpecularCapture;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
@@ -82,6 +83,14 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
 
     private void renderFramebuffer(FormRenderingContext context, Framebuffer framebuffer)
     {
+        boolean specular = this.form.specular.get()
+            && !context.isPicking()
+            && !BBSRendering.isIrisShadowPass()
+            && (SpecularCapture.isActive() || BBSRendering.isIrisWorldShadersEnabled());
+        Texture specularTexture = specular ? FramebufferPool.getSpecularTexture(framebuffer) : null;
+        Framebuffer previousCapture = null;
+        boolean capturing = false;
+
         int prevDraw = GL30.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int prevRead = GL30.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
 
@@ -169,12 +178,20 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
             RenderSystem.colorMask(true, true, true, true);
             RenderSystem.clearDepth(1D);
             RenderSystem.clearColor(0F, 0F, 0F, 0F);
-            framebuffer.applyClear();
+            framebuffer.apply();
+            previousCapture = SpecularCapture.begin(specular ? framebuffer : null);
+            capturing = true;
+            framebuffer.clear();
             context.light = LightmapTextureManager.MAX_LIGHT_COORDINATE;
             BBSRendering.renderOffscreen(() -> super.renderBodyParts(context));
         }
         finally
         {
+            if (capturing)
+            {
+                SpecularCapture.end(previousCapture);
+            }
+
             RenderSystem.clearDepth(clearDepth);
             RenderSystem.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
             RenderSystem.depthMask(depthMask);
@@ -221,6 +238,8 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
             RenderSystem.setProjectionMatrix(projectionMatrix, vertexSorter);
             GL11.glCullFace(cullFace);
         }
+
+        BBSRendering.setFramebufferSpecular(framebuffer.getMainTexture(), specularTexture == null ? 0 : specularTexture.id);
 
         boolean shading = !context.isPicking();
         VertexFormat format = shading ? VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL : VertexFormats.POSITION_TEXTURE_LIGHT_COLOR;
