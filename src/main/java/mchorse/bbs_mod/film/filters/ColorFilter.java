@@ -61,10 +61,10 @@ public class ColorFilter extends ValueGroup
         }
     }
 
-    /** The shader's three parameter slots, filled in the order of the type's parameters. */
+    /** The shader's parameter slots, filled in the order of the type's parameters. */
     public float[] getParameters()
     {
-        float[] values = new float[3];
+        float[] values = new float[ColorFilterType.SLOTS];
         ColorFilterType type = this.getType();
         int slot = 0;
 

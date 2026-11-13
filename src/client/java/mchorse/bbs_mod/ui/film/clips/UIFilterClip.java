@@ -203,7 +203,7 @@ public class UIFilterClip extends UIClip<FilterClip>
     {
         UITrackpad input = this.bind(new UITrackpad(), value);
 
-        input.increment(value.getId().equals("hue") ? 1D : 0.01D);
+        input.increment(value.getId().equals("hue") || value.getId().equals("rotation") ? 1D : 0.01D);
         this.filterFields.add(UI.label(label), input);
     }
 

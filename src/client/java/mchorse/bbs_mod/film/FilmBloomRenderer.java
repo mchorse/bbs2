@@ -30,8 +30,10 @@ public class FilmBloomRenderer
 
         this.resize(texture.width, texture.height);
 
+        float[] parameters = pass.parameters();
+
         RenderSystem.setShader(() -> shader);
-        shader.getUniform("Parameters").set(pass.first(), pass.second(), pass.third());
+        shader.getUniform("Parameters").set(parameters[0], parameters[1], parameters[2]);
         shader.getUniform("Strength").set(pass.strength());
 
         int last = this.down.size() - 1;

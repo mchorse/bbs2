@@ -85,7 +85,7 @@ public class FilmPostProcessingRenderer
                     RenderSystem.setShader(() -> shader);
                     RenderSystem.setShaderTexture(0, source.getMainTexture().id);
                     shader.getUniform("FilterType").set(filter.type());
-                    shader.getUniform("Parameters").set(filter.first(), filter.second(), filter.third());
+                    shader.getUniform("Parameters").set(filter.parameters());
                     shader.getUniform("Strength").set(filter.strength());
                     shader.getUniform("TanHalfFov").set(tanHalfFov);
                     draw();
