@@ -100,6 +100,9 @@ public class TrailFormRenderer extends FormRenderer<TrailForm> implements ITicka
         }
 
         MatrixStack stack = context.stack;
+        /* Block entity and entity renderers keep the camera view in the GL model-view, while
+         * films keep it in the stack, so both are combined */
+        Matrix4f view = RenderSystem.getModelViewMatrix();
         Matrix4f camInverse = new Matrix4f(RenderSystem.getInverseViewRotationMatrix());
 
         Camera camera = context.camera;
@@ -112,7 +115,7 @@ public class TrailFormRenderer extends FormRenderer<TrailForm> implements ITicka
 
         if (!this.form.paused.get())
         {
-            Matrix4f modelView = stack.peek().getPositionMatrix();
+            Matrix4f modelView = new Matrix4f(view).mul(stack.peek().getPositionMatrix());
 
             Vector4f top = new Vector4f(0F, 1F, 0F, 1F);
             Vector4f bottom = new Vector4f(0F, -1F, 0F, 1F);
@@ -171,8 +174,7 @@ public class TrailFormRenderer extends FormRenderer<TrailForm> implements ITicka
         BufferBuilder builder = Tessellator.getInstance().getBuffer();
         Matrix4f m = stack.peek().getPositionMatrix();
 
-        m.set(camInverse);
-        m.invert();
+        m.set(view).invert().mul(camInverse.invert());
 
         builder.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE);
 

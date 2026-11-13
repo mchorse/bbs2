@@ -125,9 +125,12 @@ public class ParticleFormRenderer extends FormRenderer<ParticleForm> implements 
 
             this.updateTexture(context.getTransition());
 
+            /* Block entity and entity renderers keep the camera view in the GL model-view, while
+             * films and UI viewports keep it in the stack, so both are combined */
+            Matrix4f view = RenderSystem.getModelViewMatrix();
             Matrix4f matrix = new Matrix4f(RenderSystem.getInverseViewRotationMatrix());
 
-            matrix.mul(context.stack.peek().getPositionMatrix());
+            matrix.mul(view).mul(context.stack.peek().getPositionMatrix());
 
             Vector3d translation = new Vector3d(matrix.getTranslation(Vectors.TEMP_3F));
             translation.add(context.camera.position.x, context.camera.position.y, context.camera.position.z);
@@ -139,7 +142,7 @@ public class ParticleFormRenderer extends FormRenderer<ParticleForm> implements 
 
             context.stack.push();
             context.stack.loadIdentity();
-            context.stack.multiplyPositionMatrix(new Matrix4f(RenderSystem.getInverseViewRotationMatrix()).invert());
+            context.stack.multiplyPositionMatrix(view.invert().mul(new Matrix4f(RenderSystem.getInverseViewRotationMatrix()).invert()));
 
             emitter.lastGlobal.set(translation);
             emitter.rotation.set(matrix);
