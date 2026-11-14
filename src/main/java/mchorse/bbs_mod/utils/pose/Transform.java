@@ -136,6 +136,14 @@ public class Transform implements IMapSerializable
         this.rotate.add(overlay.rotate.x * weight, overlay.rotate.y * weight, overlay.rotate.z * weight);
     }
 
+    /** Become the overlay that {@link #addOverlay} at full weight turns {@code base} into {@code value} with. */
+    public void setOverlay(Transform value, Transform base)
+    {
+        this.translate.set(value.translate).sub(base.translate);
+        this.scale.set(value.scale).sub(base.scale).add(1F, 1F, 1F);
+        this.rotate.set(value.rotate).sub(base.rotate);
+    }
+
     public void identity()
     {
         this.translate.set(0, 0, 0);

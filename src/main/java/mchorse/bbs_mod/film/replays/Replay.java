@@ -266,7 +266,7 @@ public class Replay extends ValueGroup
 
         for (ReplayLayer layer : this.layers.getList())
         {
-            layer.keyframes.shift(tick);
+            layer.shift(tick);
         }
 
         for (KeyframeSection section : this.sections.getList())

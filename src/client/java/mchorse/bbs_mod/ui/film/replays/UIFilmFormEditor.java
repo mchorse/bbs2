@@ -23,6 +23,7 @@ import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
+import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -334,9 +335,28 @@ public class UIFilmFormEditor implements IFormEditorHost
         if (gizmoProperty != null)
         {
             this.pinRuntime(gizmoProperty, transform.getTransform());
+            this.applyLayerBlend(drag, replay, gizmoProperty, transform.getTransform());
         }
 
         return drag;
+    }
+
+    /**
+     * Layers make the shown value {@code offset + gain * live}. Read the offset off the
+     * composite that {@link #pinRuntime} just wrote for the live value.
+     */
+    private void applyLayerBlend(GizmoDrag drag, Replay replay, BaseKeyframeFactoryValue<?> property, Transform live)
+    {
+        if (!(property.getRuntimeValue() instanceof Transform composite))
+        {
+            return;
+        }
+
+        float gain = replay.layers.gain(FormUtils.getPropertyPath(property), this.getApplyTick(), property.getFactory(), this.getActiveLayer(replay));
+        Vector3f rotateOffset = new Vector3f(live.rotate).mul(-gain).add(composite.rotate);
+        Vector3f scaleOffset = new Vector3f(live.scale).mul(-gain).add(composite.scale);
+
+        drag.setBlend(gain, rotateOffset, scaleOffset);
     }
 
     /**
@@ -371,11 +391,15 @@ public class UIFilmFormEditor implements IFormEditorHost
             return;
         }
 
+        replay.layers.applyLive(property, FormUtils.getPropertyPath(property), this.getApplyTick(), replay.animation, this.getActiveLayer(replay), live);
+    }
+
+    private ReplayLayer getActiveLayer(Replay replay)
+    {
         List<ReplayLayer> layers = replay.layers.getList();
         int index = this.filmPanel.getEditorState().getActiveLayer();
-        ReplayLayer layer = index >= 0 && index < layers.size() ? layers.get(index) : null;
 
-        replay.layers.applyLive(property, FormUtils.getPropertyPath(property), this.getApplyTick(), replay.animation, layer, live);
+        return index >= 0 && index < layers.size() ? layers.get(index) : null;
     }
 
     /* IFormEditorHost implementation */
