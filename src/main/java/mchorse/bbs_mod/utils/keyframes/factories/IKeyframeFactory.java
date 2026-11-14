@@ -39,6 +39,17 @@ public interface IKeyframeFactory <T>
         return base;
     }
 
+    public default T blend(T base, T value, float weight)
+    {
+        return base;
+    }
+
+    /** The delta that {@link #add} at full weight turns {@code base} into {@code value} with. */
+    public default T difference(T value, T base)
+    {
+        return this.copy(value);
+    }
+
     public default T interpolate(Keyframe<T> preA, Keyframe<T> a, Keyframe<T> b, Keyframe<T> postB, IInterp interpolation, float x)
     {
         return this.interpolate(preA.getValue(), a.getValue(), b.getValue(), postB.getValue(), interpolation, x);

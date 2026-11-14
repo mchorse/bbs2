@@ -2,12 +2,16 @@ package mchorse.bbs_mod.ui.framework.elements.input.keyframes;
 
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.math.Operation;
 import mchorse.bbs_mod.obj.shapes.ShapeKeys;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
+import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.interps.Interpolation;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
+import mchorse.bbs_mod.utils.pose.PoseTransform;
+import mchorse.bbs_mod.utils.pose.Transform;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -54,6 +58,41 @@ public class UIKeyframeSheet extends UIKeyframeElement
             if (delta != 0F)
             {
                 result.shapeKeys.put(key, result.shapeKeys.getOrDefault(key, 0F) + delta);
+            }
+        }
+
+        return result;
+    }
+
+    private static Transform addTransform(Transform current, Transform edited, Transform original)
+    {
+        Transform result = current.copy();
+
+        for (int i = 0; i < Transform.COMPONENTS; i++)
+        {
+            float delta = edited.getComponent(i) - original.getComponent(i);
+
+            if (delta != 0F)
+            {
+                result.setComponent(i, result.getComponent(i) + delta);
+            }
+        }
+
+        if (
+            result instanceof PoseTransform pose &&
+            edited instanceof PoseTransform editedPose &&
+            original instanceof PoseTransform originalPose
+        ) {
+            pose.fix = MathUtils.clamp(pose.fix + editedPose.fix - originalPose.fix, 0F, 1F);
+
+            if (!editedPose.color.equals(originalPose.color))
+            {
+                pose.color.copy(editedPose.color);
+            }
+
+            if (editedPose.lighting != originalPose.lighting)
+            {
+                pose.lighting = Operation.equals(pose.lighting, 0F) ? 1F : 0F;
             }
         }
 
@@ -204,6 +243,10 @@ public class UIKeyframeSheet extends UIKeyframeElement
             else if (value instanceof ShapeKeys edited && selectedValue instanceof ShapeKeys original)
             {
                 keyframe.setValue(addShapeKeys((ShapeKeys) keyframe.getValue(), edited, original), dirty);
+            }
+            else if (value instanceof Transform edited && selectedValue instanceof Transform original)
+            {
+                keyframe.setValue(addTransform((Transform) keyframe.getValue(), edited, original), dirty);
             }
             else
             {

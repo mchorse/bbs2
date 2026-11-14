@@ -29,7 +29,9 @@ import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.Scroll;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
+import mchorse.bbs_mod.ui.utils.TimelineSnap;
 import mchorse.bbs_mod.ui.utils.UIUtils;
+import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
@@ -65,6 +67,7 @@ public class UIClips extends UIElement
     private static final int LAYER_HEADROOM = 5;
     private static final int FADE_HANDLE = 4;
     private static final int SNAP_THRESHOLD = 10;
+    private static final int REPLAY_LINKS_GROUP = 1;
 
     private static final Area CLIP_AREA = new Area();
 
@@ -176,6 +179,8 @@ public class UIClips extends UIElement
             UIPresetContextMenu.attach(bar, this.copyPasteController, mouseX, mouseY)
                 .labels(UIKeys.CAMERA_TIMELINE_CONTEXT_COPY, UIKeys.CAMERA_TIMELINE_CONTEXT_PASTE);
             menu.custom(bar);
+
+            this.addReplayLinkActions(menu);
         });
 
         Supplier<Boolean> canUseKeybinds = () -> this.delegate.canUseKeybinds();
@@ -518,12 +523,49 @@ public class UIClips extends UIElement
                 copy.tick.set(copy.tick.get() + clip.duration.get());
                 this.clips.addClip(copy);
                 this.addSelected(copy);
+                this.inheritReplayLinks(clip, copy);
             }
         }
 
         this.clips.postNotify();
 
         this.addSelected(original);
+    }
+
+    private void addReplayLinkActions(ContextMenuManager menu)
+    {
+        Film film = this.delegate.getFilm();
+
+        if (film == null || this.clips != film.camera)
+        {
+            return;
+        }
+
+        List<Replay> replays = this.delegate.getSelectedReplays();
+        List<Clip> clips = this.getClipsFromSelection();
+
+        if (!replays.isEmpty() && !clips.isEmpty())
+        {
+            menu.action(Icons.LINK, UIKeys.CAMERA_TIMELINE_CONTEXT_LINK_REPLAYS, () -> replays.forEach((replay) -> replay.showInCameraClips(clips))).group(REPLAY_LINKS_GROUP);
+        }
+
+        if (replays.stream().anyMatch((replay) -> clips.stream().anyMatch(replay::isShownInCameraClip)))
+        {
+            menu.action(Icons.TRASH, UIKeys.CAMERA_TIMELINE_CONTEXT_UNLINK_REPLAYS, () -> replays.forEach((replay) -> replay.hideFromCameraClips(clips))).group(REPLAY_LINKS_GROUP);
+        }
+    }
+
+    private void inheritReplayLinks(Clip original, Clip part)
+    {
+        Film film = this.delegate.getFilm();
+
+        if (film != null && this.clips == film.camera)
+        {
+            for (Replay replay : film.replays.getList())
+            {
+                replay.inheritCameraClip(original, part);
+            }
+        }
     }
 
     private void fromReplay(int mouseX, int mouseY)
@@ -1430,7 +1472,7 @@ public class UIClips extends UIElement
     {
         if (this.scrubbing)
         {
-            this.delegate.setCursor(this.fromGraphX(mouseX));
+            this.delegate.setCursor(this.getScrubTick(mouseX));
         }
         else if (this.selectingLoop == 0)
         {
@@ -1497,26 +1539,15 @@ public class UIClips extends UIElement
         Vector3i data = grabbedData.get(grabbedData.size() - 1);
         Clip clip = grabbedClips.get(grabbedClips.size() - 1);
         int tick = data.x();
-        int duration = data.z();
-        int newTick = tick + dx;
-        int newDuration = duration - dx;
-        int snapped = this.snap(newTick);
+        int end = tick + data.z();
         int minLeft = others.stream()
             .filter((o) -> this.sameLayer(o, clip) && o.tick.get() + o.duration.get() <= tick)
             .mapToInt((o) -> o.tick.get() + o.duration.get())
             .max()
             .orElse(0);
+        int newTick = Math.min(Math.max(minLeft, this.snap(tick + dx)), end - 1);
 
-        newDuration += newTick - snapped;
-        newTick = Math.max(minLeft, snapped);
-
-        if (newDuration < 1)
-        {
-            newDuration = 1;
-            newTick = tick + duration - 1;
-        }
-
-        this.setClipData(clip, newTick, data.y(), newDuration);
+        this.setClipData(clip, newTick, data.y(), end - newTick);
     }
 
     private void dragRightEdge(List<Clip> others, int dx, int dy)
@@ -1685,6 +1716,28 @@ public class UIClips extends UIElement
         clip.layer.set(newLayer);
     }
 
+    private int getScrubTick(int mouseX)
+    {
+        int tick = this.fromGraphX(mouseX);
+
+        if (!Window.isShiftPressed())
+        {
+            return tick;
+        }
+
+        TimelineSnap snap = new TimelineSnap((value) -> this.toGraphX((int) value), mouseX, tick);
+
+        this.markers.addSnapPoints(snap);
+
+        for (Clip clip : this.clips.get())
+        {
+            snap.add(clip.tick.get());
+            snap.add(clip.tick.get() + clip.duration.get());
+        }
+
+        return (int) snap.get();
+    }
+
     private int snap(int tick)
     {
         if (Window.isAltPressed())
@@ -1815,6 +1868,11 @@ public class UIClips extends UIElement
             clipArea.h -= 2;
 
             renderer.renderClip(context, this, clip, clipArea, selected, this.delegate.getClip() == clip);
+
+            if (this.delegate.isClipHighlighted(clip))
+            {
+                context.batcher.box(clipArea.x + 1, clipArea.ey() - 3, clipArea.ex() - 1, clipArea.ey() - 1, Colors.A100 | BBSSettings.primaryColor.get());
+            }
 
             int clipHandle = this.getClipHandle(clip, context, h);
             int color = this.grabMode != 0 ? Colors.WHITE : Colors.A50;

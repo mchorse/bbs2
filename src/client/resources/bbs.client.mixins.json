@@ -50,7 +50,10 @@
         "LivingEntityRendererInvoker",
         "LivingEntityRendererMixin",
         "ModelPartMixin",
-        "EntityRenderDispatcherMixin"
+        "EntityRenderDispatcherMixin",
+        "ShaderProgramMixin",
+        "ShaderProgramAccessor",
+        "GlStateManagerMixin"
     ],
     "injectors": {
         "defaultRequire": 1

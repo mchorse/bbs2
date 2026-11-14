@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.cubic.render.vao;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.SpecularCapture;
 import net.minecraft.client.gl.GlUniform;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.render.VertexFormats;
@@ -10,26 +11,71 @@ import org.lwjgl.opengl.GL30;
 
 public class ModelVAORenderer
 {
+    private static final String[] SAMPLERS = new String[12];
+
+    private static int savedVAO;
+    private static int savedElementArrayBuffer;
+
+    static
+    {
+        for (int i = 0; i < SAMPLERS.length; i++)
+        {
+            SAMPLERS[i] = "Sampler" + i;
+        }
+    }
+
     public static void render(ShaderProgram shader, IModelVAO modelVAO, MatrixStack stack, float r, float g, float b, float a, int light, int overlay)
     {
-        int currentVAO = GL30.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
-        int currentElementArrayBuffer = GL30.glGetInteger(GL30.GL_ELEMENT_ARRAY_BUFFER_BINDING);
+        begin(shader, stack);
+        modelVAO.render(shader.getFormat(), r, g, b, a, light, overlay);
+        end(shader);
+    }
+
+    /**
+     * Binds the shader for one or more VAO draws with the same matrices. Every begin()
+     * must be closed with {@link #end(ShaderProgram)} before the next begin().
+     */
+    public static void begin(ShaderProgram shader, MatrixStack stack)
+    {
+        savedVAO = GL30.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+        savedElementArrayBuffer = GL30.glGetInteger(GL30.GL_ELEMENT_ARRAY_BUFFER_BINDING);
 
         setupUniforms(stack, shader);
-
         shader.bind();
-        modelVAO.render(shader.getFormat(), r, g, b, a, light, overlay);
+    }
+
+    /**
+     * Uploads the uniforms that changed since the shader was bound. The shader must be the
+     * bound one, because glUniform writes to the current program.
+     */
+    public static void uploadUniforms(ShaderProgram shader)
+    {
+        boolean substituted = SpecularCapture.restore(shader);
+
+        for (GlUniform uniform : shader.uniforms)
+        {
+            uniform.upload();
+        }
+
+        if (substituted)
+        {
+            SpecularCapture.substitute(shader);
+        }
+    }
+
+    public static void end(ShaderProgram shader)
+    {
         shader.unbind();
 
-        GL30.glBindVertexArray(currentVAO);
-        GL30.glBindBuffer(GL30.GL_ELEMENT_ARRAY_BUFFER, currentElementArrayBuffer);
+        GL30.glBindVertexArray(savedVAO);
+        GL30.glBindBuffer(GL30.GL_ELEMENT_ARRAY_BUFFER, savedElementArrayBuffer);
     }
 
     public static void setupUniforms(MatrixStack stack, ShaderProgram shader)
     {
-        for (int i = 0; i < 12; i++)
+        for (int i = 0; i < SAMPLERS.length; i++)
         {
-            shader.addSampler("Sampler" + i, RenderSystem.getShaderTexture(i));
+            shader.addSampler(SAMPLERS[i], RenderSystem.getShaderTexture(i));
         }
 
         if (shader.projectionMat != null)

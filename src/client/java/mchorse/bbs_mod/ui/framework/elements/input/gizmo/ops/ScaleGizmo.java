@@ -74,7 +74,7 @@ public class ScaleGizmo implements GizmoGesture
             return;
         }
 
-        this.dragStartScale.set(ctx.getTransform().scale);
+        this.dragStartScale.set(ctx.compositeScale(ctx.getTransform().scale));
         ctx.setDragHasStart(true);
     }
 
@@ -102,7 +102,7 @@ public class ScaleGizmo implements GizmoGesture
         }
 
         this.scaleAllStartDist = dist;
-        this.dragStartScale.set(ctx.getTransform().scale);
+        this.dragStartScale.set(ctx.compositeScale(ctx.getTransform().scale));
         ctx.setDragHasStart(true);
     }
 
@@ -127,7 +127,7 @@ public class ScaleGizmo implements GizmoGesture
             if (all || axis == Axis.Z || axis2 == Axis.Z) s.z = (float) ctx.snapScaleGrid(s.z);
         }
 
-        ctx.setS(null, s.x, s.y, s.z);
+        ctx.setCompositeS(s.x, s.y, s.z);
     }
 
     private void applyScaleAxis(GizmoContext ctx, Vector3d hit, Axis currentAxis, boolean all, Vector3f s)
@@ -189,6 +189,6 @@ public class ScaleGizmo implements GizmoGesture
             s.z = (float) ctx.snapScaleGrid(s.z);
         }
 
-        ctx.setS(null, s.x, s.y, s.z);
+        ctx.setCompositeS(s.x, s.y, s.z);
     }
 }

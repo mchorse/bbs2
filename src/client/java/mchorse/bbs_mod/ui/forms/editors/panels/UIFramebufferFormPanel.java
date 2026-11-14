@@ -3,6 +3,7 @@ package mchorse.bbs_mod.ui.forms.editors.panels;
 import mchorse.bbs_mod.forms.forms.FramebufferForm;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.utils.UI;
 
@@ -11,6 +12,7 @@ public class UIFramebufferFormPanel extends UIFormPanel<FramebufferForm>
     public UITrackpad width;
     public UITrackpad height;
     public UITrackpad scale;
+    public UIToggle specular;
 
     public UIFramebufferFormPanel(UIForm editor)
     {
@@ -24,7 +26,10 @@ public class UIFramebufferFormPanel extends UIFormPanel<FramebufferForm>
         this.scale.tooltip(UIKeys.TRANSFORMS_SCALE);
         this.animate(this.scale, () -> this.form.scale);
 
-        this.options.add(UI.label(UIKeys.FORMS_EDITORS_FRAMEBUFFER_RESOLUTION), this.width, this.height, this.scale);
+        this.specular = new UIToggle(UIKeys.FORMS_EDITORS_FRAMEBUFFER_SPECULAR, false, (b) -> this.form.specular.set(b.getValue()));
+        this.specular.tooltip(UIKeys.FORMS_EDITORS_FRAMEBUFFER_SPECULAR_TOOLTIP);
+
+        this.options.add(UI.label(UIKeys.FORMS_EDITORS_FRAMEBUFFER_RESOLUTION), this.width, this.height, this.scale, this.specular);
     }
 
     @Override
@@ -35,5 +40,6 @@ public class UIFramebufferFormPanel extends UIFormPanel<FramebufferForm>
         this.width.setValue(form.width.get());
         this.height.setValue(form.height.get());
         this.scale.setValue(form.scale.get());
+        this.specular.setValue(form.specular.get());
     }
 }

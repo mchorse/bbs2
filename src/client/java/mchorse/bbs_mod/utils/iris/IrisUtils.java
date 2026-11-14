@@ -28,6 +28,7 @@ import net.irisshaders.iris.shaderpack.option.menu.OptionMenuStringOptionElement
 import net.irisshaders.iris.shaderpack.option.values.OptionValues;
 import net.irisshaders.iris.shaderpack.properties.ShaderProperties;
 import net.irisshaders.iris.texture.TextureTracker;
+import net.irisshaders.iris.texture.pbr.PBRTextureManager;
 import net.irisshaders.iris.texture.pbr.loader.PBRTextureLoaderRegistry;
 import net.irisshaders.iris.uniforms.custom.cached.CachedUniform;
 import net.irisshaders.iris.uniforms.custom.cached.FloatCachedUniform;
@@ -46,9 +47,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 public class IrisUtils
 {
+    private static final Map<Texture, IrisFramebufferTexture> framebufferTextures = new WeakHashMap<>();
+
     private static Set<Texture> textureSet = new HashSet<>();
     private static ShaderProperties properties;
 
@@ -276,7 +280,43 @@ public class IrisUtils
 
     public static void setup()
     {
-        PBRTextureLoaderRegistry.INSTANCE.register(IrisTextureWrapper.class, new IrisTextureWrapperLoader());
+        IrisTextureWrapperLoader loader = new IrisTextureWrapperLoader();
+
+        PBRTextureLoaderRegistry.INSTANCE.register(IrisTextureWrapper.class, loader);
+        PBRTextureLoaderRegistry.INSTANCE.register(IrisFramebufferTexture.class, loader);
+    }
+
+    public static int getSpecularTexture(int albedo)
+    {
+        return PBRTextureManager.INSTANCE.getOrLoadHolder(albedo).specularTexture().getGlId();
+    }
+
+    /**
+     * Sets the specular texture that the shader pack gets with the given framebuffer colour
+     * texture, or Iris' default specular when it is 0.
+     */
+    public static void setFramebufferSpecular(Texture albedo, int specular)
+    {
+        IrisFramebufferTexture texture = framebufferTextures.get(albedo);
+
+        if (texture == null)
+        {
+            if (specular == 0)
+            {
+                return;
+            }
+
+            texture = new IrisFramebufferTexture(albedo.id);
+
+            framebufferTextures.put(albedo, texture);
+            TextureTracker.INSTANCE.trackTexture(albedo.id, texture);
+
+            /* Iris caches a holder per texture id, the default one too when the id was bound
+             * before it was tracked. Dropping it makes the next bind load ours. */
+            PBRTextureManager.INSTANCE.onDeleteTexture(albedo.id);
+        }
+
+        texture.specular = specular;
     }
 
     public static void trackTexture(Texture texture)

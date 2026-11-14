@@ -227,10 +227,11 @@ public class RotateGizmo implements GizmoGesture
             /* LOCAL turns about the bone's OWN axes: the canonical basis vector carried into the parent
              * frame by the bone's start rotation. At rest that's canonical; for a turned bone it follows
              * the bone. Exact, unlike the numeric estimate whose tilt blows X/Z up at the pole. */
+            Vector3f start = ctx.compositeRotate(ctx.getCache().rotate);
             Vector3f boneAxis = new Matrix3f()
-                .rotationZ(ctx.getCache().rotate.z)
-                .rotateY(ctx.getCache().rotate.y)
-                .rotateX(ctx.getCache().rotate.x)
+                .rotationZ(start.z)
+                .rotateY(start.y)
+                .rotateX(start.x)
                 .transform(new Vector3f(
                     axis == Axis.X ? 1F : 0F,
                     axis == Axis.Y ? 1F : 0F,
@@ -314,7 +315,7 @@ public class RotateGizmo implements GizmoGesture
             return null;
         }
 
-        return GizmoRotationMath.eulerAxes(sourceRadians).mul(rotateAxesInverse.invert());
+        return GizmoRotationMath.eulerAxes(ctx.compositeRotate(sourceRadians)).mul(rotateAxesInverse.invert());
     }
 
     /* ---------- Trackball ---------- */
@@ -385,7 +386,7 @@ public class RotateGizmo implements GizmoGesture
     private void updateTrackball(GizmoContext ctx)
     {
         GizmoDragState state = ctx.dragState();
-        Vector3f source = ctx.getCache().rotate;
+        Vector3f source = ctx.compositeRotate(ctx.getCache().rotate);
 
         float sensitivity = BBSSettings.trackballSensitivity.get();
         float yaw = MathUtils.toRad(this.trackballAccumX * sensitivity);
@@ -396,9 +397,9 @@ public class RotateGizmo implements GizmoGesture
             .rotation(roll, this.trackballViewLocal)
             .rotate(yaw, state.trackballUpLocal.x, state.trackballUpLocal.y, state.trackballUpLocal.z)
             .rotate(pitch, state.trackballRightLocal.x, state.trackballRightLocal.y, state.trackballRightLocal.z);
-        Vector3f euler = GizmoRotationMath.applyLocalDeltaDeg(deltaLocal, source, ctx.getTransform().rotate);
+        Vector3f euler = GizmoRotationMath.applyLocalDeltaDeg(deltaLocal, source, ctx.compositeRotate(ctx.getTransform().rotate));
 
-        ctx.setR(null, euler.x, euler.y, euler.z);
+        ctx.setCompositeR(euler.x, euler.y, euler.z);
     }
 
     /* ---------- Arcball ---------- */
@@ -522,7 +523,7 @@ public class RotateGizmo implements GizmoGesture
      */
     private void updateArcball(GizmoContext ctx)
     {
-        Vector3f source = ctx.getCache().rotate;
+        Vector3f source = ctx.compositeRotate(ctx.getCache().rotate);
 
         Quaternionf arc = new Quaternionf()
             .rotationTo(this.arcballStartLocal, this.arcballCurrentLocal)
@@ -531,9 +532,9 @@ public class RotateGizmo implements GizmoGesture
         Matrix3f deltaLocal = new Matrix3f()
             .rotation(MathUtils.toRad(this.trackballRollDeg), this.trackballViewLocal)
             .rotate(arc);
-        Vector3f euler = GizmoRotationMath.applyLocalDeltaDeg(deltaLocal, source, ctx.getTransform().rotate);
+        Vector3f euler = GizmoRotationMath.applyLocalDeltaDeg(deltaLocal, source, ctx.compositeRotate(ctx.getTransform().rotate));
 
-        ctx.setR(null, euler.x, euler.y, euler.z);
+        ctx.setCompositeR(euler.x, euler.y, euler.z);
     }
 
     /* ---------- View ring ---------- */
@@ -611,8 +612,8 @@ public class RotateGizmo implements GizmoGesture
         state.accumulatedRotateDeg += MathUtils.toDeg(angle);
 
         Matrix3f deltaLocal = new Matrix3f().rotation(MathUtils.toRad(state.accumulatedRotateDeg), state.rotateParentAxis);
-        Vector3f euler = GizmoRotationMath.applyLocalDeltaDeg(deltaLocal, ctx.getCache().rotate, ctx.getTransform().rotate);
+        Vector3f euler = GizmoRotationMath.applyLocalDeltaDeg(deltaLocal, ctx.compositeRotate(ctx.getCache().rotate), ctx.compositeRotate(ctx.getTransform().rotate));
 
-        ctx.setR(null, euler.x, euler.y, euler.z);
+        ctx.setCompositeR(euler.x, euler.y, euler.z);
     }
 }

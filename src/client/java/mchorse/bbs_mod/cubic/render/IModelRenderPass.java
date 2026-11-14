@@ -18,4 +18,14 @@ public interface IModelRenderPass
     {
         return true;
     }
+
+    /**
+     * True when {@link #prepare(String, Object)} must run for each cube and mesh, for example
+     * to give each one its own uniforms. Otherwise the renderer prepares a whole group's
+     * material once and merges the visible cubes and meshes into fewer draws.
+     */
+    public default boolean preparesParts()
+    {
+        return false;
+    }
 }
