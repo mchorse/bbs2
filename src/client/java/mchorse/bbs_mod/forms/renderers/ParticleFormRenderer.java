@@ -20,9 +20,9 @@ import mchorse.bbs_mod.graphics.vertex.VertexFormat;
 import mchorse.bbs_mod.graphics.vertex.VertexFormats;
 import mchorse.bbs_mod.graphics.MatrixStack;
 import net.minecraft.world.World;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
-import org.joml.Vector3f;
 
 import java.util.function.Supplier;
 
@@ -96,10 +96,17 @@ public class ParticleFormRenderer extends FormRenderer<ParticleForm> implements 
             stack.translate((x2 + x1) / 2, (y2 + y1) / 2, 40);
             MatrixStackUtils.scaleStack(stack, scale, scale, scale);
 
+            /* The film editor renders the same form in the world, where the next tick
+             * spawns particles at the emitter's world position and rotation */
+            Vector3d lastGlobal = new Vector3d(emitter.lastGlobal);
+            Matrix3f rotation = new Matrix3f(emitter.rotation);
+
             this.updateTexture(context.getTransition());
-            emitter.lastGlobal.set(new Vector3f(0, 0, 0));
+            emitter.lastGlobal.set(0D, 0D, 0D);
             emitter.rotation.identity();
             emitter.renderUI(stack, context.getTransition());
+            emitter.lastGlobal.set(lastGlobal);
+            emitter.rotation.set(rotation);
 
             stack.pop();
         }
@@ -112,7 +119,7 @@ public class ParticleFormRenderer extends FormRenderer<ParticleForm> implements 
 
         ParticleEmitter emitter = this.emitter;
 
-        if (emitter != null)
+        if (emitter != null && !BBSRendering.isShadowPass())
         {
             emitter.setUserVariables(
                 this.form.user1.get(),
@@ -147,18 +154,15 @@ public class ParticleFormRenderer extends FormRenderer<ParticleForm> implements 
             emitter.lastGlobal.set(translation);
             emitter.rotation.set(matrix);
 
-            if (!BBSRendering.isShadowPass())
-            {
-                boolean shadersEnabled = BBSRendering.isShaderPackEnabled();
+            boolean shadersEnabled = BBSRendering.isShaderPackEnabled();
 
-                VertexFormat format = shadersEnabled ? VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL : VertexFormats.POSITION_TEXTURE_COLOR_LIGHT;
-                Supplier<ShaderProgram> shader = shadersEnabled
-                    ? this.getShader(context, BBSShaders::getRenderTypeEntityTranslucentProgram, BBSShaders::getPickerBillboardProgram)
-                    : this.getShader(context, BBSShaders::getParticleProgram, BBSShaders::getPickerParticlesProgram);
+            VertexFormat format = shadersEnabled ? VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL : VertexFormats.POSITION_TEXTURE_COLOR_LIGHT;
+            Supplier<ShaderProgram> shader = shadersEnabled
+                ? this.getShader(context, BBSShaders::getRenderTypeEntityTranslucentProgram, BBSShaders::getPickerBillboardProgram)
+                : this.getShader(context, BBSShaders::getParticleProgram, BBSShaders::getPickerParticlesProgram);
 
-                emitter.setupCameraProperties(context.camera);
-                emitter.render(format, shader, context.stack, context.overlay, context.getTransition());
-            }
+            emitter.setupCameraProperties(context.camera);
+            emitter.render(format, shader, context.stack, context.overlay, context.getTransition());
 
             context.stack.pop();
 
