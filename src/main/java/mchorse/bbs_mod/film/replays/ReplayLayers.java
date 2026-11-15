@@ -7,6 +7,7 @@ import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueGroup;
 import mchorse.bbs_mod.settings.values.core.ValueList;
 import mchorse.bbs_mod.utils.CollectionUtils;
+import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 
@@ -20,6 +21,18 @@ public class ReplayLayers extends ValueList<ReplayLayer>
     private transient Set<String> applied = new HashSet<>();
 
     private final transient Map<String, String[]> segmentCache = new HashMap<>();
+
+    private static boolean drives(KeyframeChannel<?> channel, IKeyframeFactory<?> factory)
+    {
+        return channel != null && !channel.isEmpty() && channel.getFactory() == factory;
+    }
+
+    private static <T> T blendLayer(IKeyframeFactory<T> factory, T value, ReplayLayer layer, T layerValue, float tick)
+    {
+        float weight = layer.getWeight(tick);
+
+        return layer.isOverride() ? factory.blend(value, layerValue, weight) : factory.add(value, layerValue, weight);
+    }
 
     public ReplayLayers(String id)
     {
@@ -47,6 +60,50 @@ public class ReplayLayers extends ValueList<ReplayLayer>
         this.postNotify();
 
         return layer;
+    }
+
+    /**
+     * Switch a layer between additive and override. Its keys are converted so the
+     * composite stays the same at every key; between keys it can change, because
+     * offsets and absolute values interpolate differently.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void setOverride(ReplayLayer layer, boolean override, Form form, ReplayKeyframes base)
+    {
+        if (layer.isOverride() == override)
+        {
+            return;
+        }
+
+        BaseValue.edit(layer, (l) ->
+        {
+            for (Map.Entry<String, KeyframeChannel> entry : l.keyframes.channels.entrySet())
+            {
+                if (form != null && FormUtils.getOrCreateValue(form, entry.getKey()) instanceof BaseKeyframeFactoryValue leaf && leaf.getFactory().isAdditive())
+                {
+                    this.convertChannel(leaf, entry.getKey(), entry.getValue(), l, override, base);
+                }
+            }
+
+            l.override.set(override);
+        });
+    }
+
+    private <T> void convertChannel(BaseKeyframeFactoryValue<T> leaf, String path, KeyframeChannel<T> channel, ReplayLayer layer, boolean override, ReplayKeyframes base)
+    {
+        IKeyframeFactory<T> factory = leaf.getFactory();
+
+        if (channel.getFactory() != factory)
+        {
+            return;
+        }
+
+        for (Keyframe<T> keyframe : channel.getKeyframes())
+        {
+            T below = this.evaluate(leaf, path, keyframe.getTick(), base, layer);
+
+            keyframe.setValue(override ? factory.add(below, keyframe.getValue(), 1F) : factory.difference(keyframe.getValue(), below));
+        }
     }
 
     public void remove(ReplayLayer layer)
@@ -158,9 +215,9 @@ public class ReplayLayers extends ValueList<ReplayLayer>
 
             KeyframeChannel<T> channel = layer.keyframes.get(path);
 
-            if (channel != null && !channel.isEmpty() && channel.getFactory() == factory)
+            if (drives(channel, factory))
             {
-                value = factory.add(value, channel.interpolate(tick, factory.createEmpty()), layer.getWeight());
+                value = blendLayer(factory, value, layer, channel.interpolate(tick, factory.createEmpty()), tick);
             }
         }
 
@@ -169,7 +226,7 @@ public class ReplayLayers extends ValueList<ReplayLayer>
 
     /**
      * Write the composite for one property from a live gizmo value. If
-     * {@code liveLayer} is set, {@code overlay} is that layer's offset and the
+     * {@code liveLayer} is set, {@code overlay} is that layer's value and the
      * base is interpolated; if it is null, {@code overlay} is the live base and
      * every unmuted layer is still folded on top. Either way the rest of the
      * composite stays, instead of runtime being replaced by the edited value.
@@ -195,25 +252,25 @@ public class ReplayLayers extends ValueList<ReplayLayer>
                 continue;
             }
 
-            T delta = null;
+            T layerValue = null;
 
             if (layer == liveLayer)
             {
-                delta = overlay;
+                layerValue = overlay;
             }
             else
             {
                 KeyframeChannel<T> channel = layer.keyframes.get(path);
 
-                if (channel != null && !channel.isEmpty() && channel.getFactory() == factory)
+                if (drives(channel, factory))
                 {
-                    delta = channel.interpolate(tick, factory.createEmpty());
+                    layerValue = channel.interpolate(tick, factory.createEmpty());
                 }
             }
 
-            if (delta != null)
+            if (layerValue != null)
             {
-                value = factory.add(value, delta, layer.getWeight());
+                value = blendLayer(factory, value, layer, layerValue, tick);
                 folded = true;
             }
         }
@@ -223,12 +280,80 @@ public class ReplayLayers extends ValueList<ReplayLayer>
         leaf.setRuntimeValue(liveLayer == null && !folded ? overlay : value);
     }
 
+    /**
+     * The composite of the base and every unmuted layer below {@code stop} (every
+     * layer when it is null), read from the channels instead of this frame's runtime.
+     */
+    public <T> T evaluate(BaseKeyframeFactoryValue<T> leaf, String path, float tick, ReplayKeyframes base, ReplayLayer stop)
+    {
+        IKeyframeFactory<T> factory = leaf.getFactory();
+        T value = this.baseValue(leaf, path, tick, base);
+
+        if (!factory.isAdditive())
+        {
+            return value;
+        }
+
+        for (ReplayLayer layer : this.list)
+        {
+            if (layer == stop)
+            {
+                break;
+            }
+
+            KeyframeChannel<T> channel = layer.keyframes.get(path);
+
+            if (!layer.isMuted() && drives(channel, factory))
+            {
+                value = blendLayer(factory, value, layer, channel.interpolate(tick, factory.createEmpty()), tick);
+            }
+        }
+
+        return value;
+    }
+
+    /**
+     * How much a change of the edited value (the base when {@code edited} is null)
+     * changes the composite at {@code path}: the layer's own weight, reduced by every
+     * override above it that drives the path. Layers only add or lerp, so the
+     * composite is always {@code offset + gain * value}.
+     */
+    public float gain(String path, float tick, IKeyframeFactory<?> factory, ReplayLayer edited)
+    {
+        if (!factory.isAdditive())
+        {
+            return 1F;
+        }
+
+        float gain = 1F;
+        boolean above = edited == null;
+
+        if (edited != null)
+        {
+            gain = edited.isMuted() ? 0F : edited.getWeight(tick);
+        }
+
+        for (ReplayLayer layer : this.list)
+        {
+            if (layer == edited)
+            {
+                above = true;
+            }
+            else if (above && !layer.isMuted() && layer.isOverride() && drives(layer.keyframes.get(path), factory))
+            {
+                gain *= 1F - layer.getWeight(tick);
+            }
+        }
+
+        return gain;
+    }
+
     private <T> T baseValue(BaseKeyframeFactoryValue<T> leaf, String path, float tick, ReplayKeyframes base)
     {
         IKeyframeFactory<T> factory = leaf.getFactory();
         KeyframeChannel<T> channel = base.get(path);
 
-        if (channel != null && !channel.isEmpty() && channel.getFactory() == factory)
+        if (drives(channel, factory))
         {
             return factory.copy(channel.interpolate(tick, leaf.getOriginalValue()));
         }

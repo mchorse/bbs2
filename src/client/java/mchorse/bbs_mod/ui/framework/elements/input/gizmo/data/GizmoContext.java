@@ -80,6 +80,18 @@ public interface GizmoContext
 
     void setR(Axis axis, double x, double y, double z);
 
+    /** The rotation (radians) the viewport shows for a stored rotation, see {@link GizmoDrag#gain}. */
+    Vector3f compositeRotate(Vector3f stored);
+
+    /** The scale the viewport shows for a stored scale, see {@link GizmoDrag#gain}. */
+    Vector3f compositeScale(Vector3f stored);
+
+    /** Write a composite rotation (degrees) as the stored value that shows it. */
+    void setCompositeR(double x, double y, double z);
+
+    /** Write a composite scale as the stored value that shows it. */
+    void setCompositeS(double x, double y, double z);
+
     /** Compose a turn of {@code degrees} about a fixed parent-frame axis onto the cached start orientation. */
     void applyAxisRotation(double degrees, Vector3f parentAxis);
 

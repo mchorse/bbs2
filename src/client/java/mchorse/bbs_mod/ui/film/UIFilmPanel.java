@@ -42,6 +42,7 @@ import mchorse.bbs_mod.ui.film.audio.UIAudioRecorder;
 import mchorse.bbs_mod.ui.film.controller.UIFilmController;
 import mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
+import mchorse.bbs_mod.ui.film.replays.overlays.UILayerSettingsOverlayPanel;
 import mchorse.bbs_mod.ui.film.utils.UIFilmUndoHandler;
 import mchorse.bbs_mod.ui.film.utils.undo.UIUndoHistoryOverlay;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -981,7 +982,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             this.disableContext();
         }
 
-        this.closeMarkerPanels(false);
+        this.closeDataPanels(false);
 
         if (data != null)
         {
@@ -1044,7 +1045,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         {
             this.state.markTracksChanged();
             this.markDirty();
-            this.closeMarkerPanels(true);
+            this.closeDataPanels(true);
             this.replayEditor.focusSelectedKeyframe();
             UIUtils.playClick();
         }
@@ -1057,7 +1058,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         {
             this.state.markTracksChanged();
             this.markDirty();
-            this.closeMarkerPanels(true);
+            this.closeDataPanels(true);
             this.replayEditor.focusSelectedKeyframe();
             UIUtils.playClick();
         }
@@ -1085,7 +1086,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         UIOverlay.addOverlay(this.getContext(), new UIMarkerOverlayPanel(marker));
     }
 
-    private void closeMarkerPanels(boolean onlyDetached)
+    private void closeDataPanels(boolean onlyDetached)
     {
         UIContext context = this.getContext();
 
@@ -1097,6 +1098,14 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         for (UIMarkerOverlayPanel panel : context.menu.overlay.getChildren(UIMarkerOverlayPanel.class))
         {
             if (!onlyDetached || !panel.isMarkerAttached())
+            {
+                panel.close();
+            }
+        }
+
+        for (UILayerSettingsOverlayPanel panel : context.menu.overlay.getChildren(UILayerSettingsOverlayPanel.class))
+        {
+            if (!onlyDetached || !panel.isLayerAttached())
             {
                 panel.close();
             }

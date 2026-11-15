@@ -39,6 +39,7 @@ import mchorse.bbs_mod.ui.film.UIClipsPanel;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.film.replays.overlays.UIAnimationToPoseOverlayPanel;
+import mchorse.bbs_mod.ui.film.replays.overlays.UILayerSettingsOverlayPanel;
 import mchorse.bbs_mod.ui.film.utils.AutoKey;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.film.utils.keyframes.UIFilmKeyframes;
@@ -56,7 +57,6 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeG
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UINumberOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Gizmo;
 import mchorse.bbs_mod.ui.utils.Scale;
@@ -100,6 +100,7 @@ public class UIReplaysEditor extends UIElement
 {
     private static final int LAYER_BAR_WIDTH = 20;
     private static final int LAYER_DIVIDER_HEIGHT = 9;
+    private static final String LAYER_WEIGHT_SHEET = "layer_weight";
 
     private static final Map<String, Integer> COLORS = new HashMap<>();
     private static final Map<String, Icon> ICONS = new HashMap<>();
@@ -123,9 +124,7 @@ public class UIReplaysEditor extends UIElement
     private boolean clipSheetsDirty = true;
 
     private UIElement layerBar;
-    private UIIcon layerRename;
-    private UIIcon layerMute;
-    private UIIcon layerWeight;
+    private UIIcon layerSettings;
     private UIIcon collapseGroups;
 
     /* Clips */
@@ -253,6 +252,11 @@ public class UIReplaysEditor extends UIElement
     /** Single home of the section rule: collectors always gather everything and this decides which section a sheet lands in. */
     public static TimelineSection sectionOf(UIKeyframeSheet sheet)
     {
+        if (sheet.id.equals(LAYER_WEIGHT_SHEET))
+        {
+            return TimelineSection.LAYER;
+        }
+
         String[] segments = sheet.id.split(FormUtils.PATH_SEPARATOR);
         String last = segments[segments.length - 1];
         String parent = segments.length >= 2 ? segments[segments.length - 2] : "";
@@ -429,12 +433,8 @@ public class UIReplaysEditor extends UIElement
 
         UIIcon more = new UIIcon(Icons.MORE, (b) -> this.getContext().replaceContextMenu(this::addLayersMenu));
         more.tooltip(UIKeys.FILM_LAYERS_MANAGE, Direction.RIGHT);
-        this.layerRename = new UIIcon(Icons.EDIT, (b) -> this.renameActiveLayer());
-        this.layerRename.tooltip(UIKeys.FILM_LAYERS_RENAME, Direction.RIGHT);
-        this.layerMute = new UIIcon(this::muteIcon, (b) -> this.toggleActiveLayerMute());
-        this.layerMute.tooltip(UIKeys.FILM_LAYERS_MUTE, Direction.RIGHT);
-        this.layerWeight = new UIIcon(Icons.MOVE_TO, (b) -> this.editActiveLayerWeight());
-        this.layerWeight.tooltip(UIKeys.FILM_LAYERS_WEIGHT, Direction.RIGHT);
+        this.layerSettings = new UIIcon(Icons.GEAR, (b) -> this.openLayerSettings());
+        this.layerSettings.tooltip(UIKeys.FILM_LAYERS_SETTINGS, Direction.RIGHT);
 
         this.collapseGroups = new UIIcon(Icons.COLLAPSE, (b) -> this.setGroupsCollapsed(true));
         this.collapseGroups.tooltip(UIKeys.FILM_LAYERS_COLLAPSE_GROUPS, Direction.RIGHT);
@@ -444,7 +444,7 @@ public class UIReplaysEditor extends UIElement
         UIIcon expandGroups = new UIIcon(Icons.EXPAND, (b) -> this.setGroupsCollapsed(false));
         expandGroups.tooltip(UIKeys.FILM_LAYERS_EXPAND_GROUPS, Direction.RIGHT);
 
-        this.layerBar.add(more, this.layerRename, this.layerMute, this.layerWeight, this.collapseGroups, expandGroups);
+        this.layerBar.add(more, this.layerSettings, this.collapseGroups, expandGroups);
         this.add(this.layerBar);
 
         this.registerLayerKeys();
@@ -650,8 +650,10 @@ public class UIReplaysEditor extends UIElement
         for (int i = 0; i < layers.size(); i++)
         {
             int index = i;
+            ReplayLayer layer = layers.get(i);
+            Icon icon = active == i ? Icons.CHECKMARK : (layer.isOverride() ? Icons.EXCHANGE : Icons.MORE);
 
-            menu.action(active == i ? Icons.CHECKMARK : Icons.MORE, IKey.constant(layerName(layers.get(i), i)), () -> state.setActiveLayer(index));
+            menu.action(icon, IKey.constant(layerName(layer, i)), () -> state.setActiveLayer(index));
         }
 
         if (active >= 0 && active < layers.size())
@@ -666,7 +668,7 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
-    /** The active additive layer, or null when the base cluster is selected. */
+    /** The active layer, or null when the base cluster is selected. */
     private ReplayLayer activeLayer()
     {
         Replay replay = this.getReplay();
@@ -680,15 +682,7 @@ public class UIReplaysEditor extends UIElement
         return null;
     }
 
-    /** The mute button's icon: reflects whether the active layer is muted. */
-    private Icon muteIcon()
-    {
-        ReplayLayer layer = this.activeLayer();
-
-        return layer != null && layer.isMuted() ? Icons.INVISIBLE : Icons.VISIBLE;
-    }
-
-    private void renameActiveLayer()
+    private void openLayerSettings()
     {
         ReplayLayer layer = this.activeLayer();
 
@@ -697,49 +691,15 @@ public class UIReplaysEditor extends UIElement
             return;
         }
 
-        UIPromptOverlayPanel panel = new UIPromptOverlayPanel(UIKeys.FILM_LAYERS_RENAME_TITLE, UIKeys.FILM_LAYERS_RENAME_DESCRIPTION, (name) ->
-        {
-            layer.name.set(name);
-            this.filmPanel.getEditorState().markTracksChanged();
-        });
+        FilmEditorContext state = this.filmPanel.getEditorState();
 
-        panel.text.setText(layer.name.get());
-        UIOverlay.addOverlay(this.getContext(), panel);
+        UIOverlay.addOverlay(this.getContext(), new UILayerSettingsOverlayPanel(this.getReplay(), layer, this.filmPanel.getCursor(), state::markTracksChanged));
     }
 
-    private void toggleActiveLayerMute()
-    {
-        ReplayLayer layer = this.activeLayer();
-
-        if (layer != null)
-        {
-            layer.mute.set(!layer.isMuted());
-        }
-    }
-
-    private void editActiveLayerWeight()
-    {
-        ReplayLayer layer = this.activeLayer();
-
-        if (layer == null)
-        {
-            return;
-        }
-
-        UINumberOverlayPanel panel = new UINumberOverlayPanel(UIKeys.FILM_LAYERS_WEIGHT_TITLE, UIKeys.FILM_LAYERS_WEIGHT_DESCRIPTION, (n) -> layer.weight.set(n.floatValue()));
-
-        panel.value.setValue(layer.getWeight());
-        UIOverlay.addOverlay(this.getContext(), panel);
-    }
-
-    /** Keep the per-layer sidebar buttons disabled unless a custom layer is active. */
+    /** Keep the layer settings button disabled unless a custom layer is active. */
     private void refreshLayerBar()
     {
-        boolean custom = this.activeLayer() != null;
-
-        this.layerRename.setEnabled(custom);
-        this.layerMute.setEnabled(custom);
-        this.layerWeight.setEnabled(custom);
+        this.layerSettings.setEnabled(this.activeLayer() != null);
     }
 
     /** Collapse or expand every keyframe group in the dope sheet at once (each group persists its state). */
@@ -1402,6 +1362,11 @@ public class UIReplaysEditor extends UIElement
         ReplayLayer layer = this.activeLayer();
         Map<TimelineSection, List<UIKeyframeSheet>> sections = new LinkedHashMap<>();
 
+        if (layer != null)
+        {
+            sheets.add(new UIKeyframeSheet(LAYER_WEIGHT_SHEET, UIKeys.FILM_LAYERS_WEIGHT_TRACK, TimelineSection.LAYER.color, false, layer.weight.ensureTrack(), layer.weight));
+        }
+
         for (TimelineSection section : TimelineSection.values())
         {
             sections.put(section, new ArrayList<>());
@@ -1409,7 +1374,7 @@ public class UIReplaysEditor extends UIElement
 
         for (UIKeyframeSheet sheet : sheets)
         {
-            if (layer != null && sheet.channel.getParent() == layer.keyframes && sheet.channel.getFactory().isAdditive())
+            if (layer != null && !layer.isOverride() && sheet.channel.getParent() == layer.keyframes && sheet.channel.getFactory().isAdditive())
             {
                 sheet.seed(sheet.channel.getFactory()::createEmpty);
             }
@@ -2097,6 +2062,7 @@ public class UIReplaysEditor extends UIElement
 
     public enum TimelineSection
     {
+        LAYER("layer", UIKeys.FILM_REPLAYS_SECTION_LAYER, Colors.ACTIVE),
         POSE("pose", UIKeys.FILM_REPLAYS_SECTION_POSE, Colors.RED),
         FORM("form", UIKeys.FILM_REPLAYS_SECTION_FORM, Colors.CYAN),
         POSITION_ROTATION("position_rotation", UIKeys.FILM_REPLAYS_SECTION_POSITION_ROTATION, Colors.BLUE),

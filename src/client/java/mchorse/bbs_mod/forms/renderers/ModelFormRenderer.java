@@ -81,6 +81,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
     private boolean physicsAppliedThisRender;
     private boolean constraintsAppliedThisRender;
     private boolean renderingArm;
+    private ModelForm armProxy;
 
     private IEntity entity = new StubEntity();
 
@@ -108,6 +109,20 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
     public static ModelInstance getModel(ModelForm form)
     {
         return BBSModClient.getModels().getModel(form.model.get());
+    }
+
+    /**
+     * Emoticons BOBJ models have no separable arm groups, so their first-person
+     * arm is drawn with the cubic player model that shares their skin layout.
+     */
+    private static String getArmProxy(String model)
+    {
+        if (!model.startsWith("emoticons/"))
+        {
+            return null;
+        }
+
+        return model.startsWith("emoticons/alex") ? "player/alex" : "player/steve";
     }
 
     public ModelFormRenderer(ModelForm form)
@@ -487,6 +502,46 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
     @Override
     public boolean renderArm(MatrixStack matrices, int light, AbstractClientPlayer player, EnumHand hand)
+    {
+        String proxy = getArmProxy(this.form.model.get());
+
+        if (proxy != null)
+        {
+            return this.renderProxyArm(proxy, matrices, light, player, hand);
+        }
+
+        return this.renderModelArm(matrices, light, player, hand);
+    }
+
+    private boolean renderProxyArm(String proxy, MatrixStack matrices, int light, AbstractClientPlayer player, EnumHand hand)
+    {
+        ModelInstance model = this.getModel();
+
+        if (model == null)
+        {
+            return false;
+        }
+
+        if (this.armProxy == null)
+        {
+            this.armProxy = new ModelForm();
+        }
+
+        Link link = this.form.texture.get();
+
+        this.armProxy.model.set(proxy);
+        this.armProxy.texture.set(link == null ? model.getTexture() : link);
+        this.armProxy.color.set(this.form.color.get());
+        this.armProxy.additiveColor.set(this.form.additiveColor.get());
+
+        ModelFormRenderer renderer = (ModelFormRenderer) FormUtilsClient.getRenderer(this.armProxy);
+
+        renderer.ensureAnimator(0F);
+
+        return renderer.renderModelArm(matrices, light, player, hand);
+    }
+
+    private boolean renderModelArm(MatrixStack matrices, int light, AbstractClientPlayer player, EnumHand hand)
     {
         ModelInstance model = this.getModel();
 

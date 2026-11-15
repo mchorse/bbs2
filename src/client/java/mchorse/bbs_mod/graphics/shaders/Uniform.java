@@ -81,17 +81,18 @@ public class Uniform
         else if (this.type.equals("matrix2x2")) GL20.glUniformMatrix2(this.location, false, this.floats);
         else if (this.type.equals("int"))
         {
-            if (this.count == 1) GL20.glUniform1(this.location, this.integers);
-            else if (this.count == 2) GL20.glUniform2(this.location, this.integers);
+            if (this.count == 2) GL20.glUniform2(this.location, this.integers);
             else if (this.count == 3) GL20.glUniform3(this.location, this.integers);
-            else GL20.glUniform4(this.location, this.integers);
+            else if (this.count == 4) GL20.glUniform4(this.location, this.integers);
+            else GL20.glUniform1(this.location, this.integers);
         }
         else
         {
-            if (this.count == 1) GL20.glUniform1(this.location, this.floats);
-            else if (this.count == 2) GL20.glUniform2(this.location, this.floats);
+            /* More than four values is a scalar array (float Parameters[8]), same as vanilla's GlUniform */
+            if (this.count == 2) GL20.glUniform2(this.location, this.floats);
             else if (this.count == 3) GL20.glUniform3(this.location, this.floats);
-            else GL20.glUniform4(this.location, this.floats);
+            else if (this.count == 4) GL20.glUniform4(this.location, this.floats);
+            else GL20.glUniform1(this.location, this.floats);
         }
     }
 }

@@ -67,9 +67,7 @@ public class FilterClip extends CameraClip
 
             if (filter.isActive() && Float.isFinite(strength) && strength != 0F)
             {
-                float[] parameters = filter.getParameters();
-
-                this.filter.passes.add(new Filter.Pass(filter.getType().shaderId, parameters[0], parameters[1], parameters[2], strength));
+                this.filter.passes.add(new Filter.Pass(filter.getType().shaderId, filter.getParameters(), strength));
             }
         }
 
