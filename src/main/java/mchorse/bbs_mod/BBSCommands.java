@@ -65,7 +65,6 @@ public class BBSCommands
         registerModelBlockCommand(bbs, environment, hasPermissions);
         registerMorphEntityCommand(bbs, environment, hasPermissions);
         registerFilmsCommand(bbs, environment, hasPermissions);
-        registerDCCommand(bbs, environment, hasPermissions);
         registerOnHeadCommand(bbs, environment, hasPermissions);
         registerConfigCommand(bbs, environment, hasPermissions);
         registerCheatsCommand(bbs, environment);
@@ -285,20 +284,6 @@ public class BBSCommands
         );
 
         bbs.then(scene.requires(hasPermissions));
-    }
-
-    private static void registerDCCommand(LiteralArgumentBuilder<CommandSourceStack> bbs, Commands.CommandSelection environment, Predicate<CommandSourceStack> hasPermissions)
-    {
-        LiteralArgumentBuilder<CommandSourceStack> dc = Commands.literal("dc");
-        LiteralArgumentBuilder<CommandSourceStack> shutdown = Commands.literal("shutdown");
-        LiteralArgumentBuilder<CommandSourceStack> start = Commands.literal("start");
-        LiteralArgumentBuilder<CommandSourceStack> stop = Commands.literal("stop");
-
-        bbs.then(
-            dc.requires(hasPermissions).then(start.executes(BBSCommands::DCCommandStart))
-                .then(stop.executes(BBSCommands::DCCommandStop))
-                .then(shutdown.executes(BBSCommands::DCCommandShutdown))
-        );
     }
 
     private static void registerOnHeadCommand(LiteralArgumentBuilder<CommandSourceStack> bbs, Commands.CommandSelection environment, Predicate<CommandSourceStack> hasPermissions)
@@ -533,27 +518,6 @@ public class BBSCommands
         {
             ServerNetwork.sendStopFilm(player, filmId);
         }
-
-        return 1;
-    }
-
-    private static int DCCommandShutdown(CommandContext<CommandSourceStack> source)
-    {
-        BBSMod.getActions().resetDamage(source.getSource().getLevel());
-
-        return 1;
-    }
-
-    private static int DCCommandStart(CommandContext<CommandSourceStack> source)
-    {
-        BBSMod.getActions().trackDamage(source.getSource().getLevel());
-
-        return 1;
-    }
-
-    private static int DCCommandStop(CommandContext<CommandSourceStack> source)
-    {
-        BBSMod.getActions().stopDamage(source.getSource().getLevel());
 
         return 1;
     }

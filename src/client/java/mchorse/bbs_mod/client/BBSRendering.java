@@ -23,6 +23,7 @@ import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.misc.CurveClip;
 import mchorse.bbs_mod.camera.controller.CameraWorkCameraController;
 import mchorse.bbs_mod.camera.controller.PlayCameraController;
+import mchorse.bbs_mod.cubic.render.DebugOverlay;
 import mchorse.bbs_mod.events.ModelBlockEntityUpdateCallback;
 import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.FilmPostProcessingRenderer;
@@ -400,6 +401,8 @@ public class BBSRendering
 
     public static void onWorldRenderBegin()
     {
+        DebugOverlay.startFrame();
+
         renderingWorld = true;
     }
 
@@ -477,7 +480,7 @@ public class BBSRendering
             }
             else
             {
-                POST_PROCESSING.render(layer.passes(), target, BBSShaders.getFilmColorProgram(), tanHalfFov);
+                POST_PROCESSING.render(layer.passes(), target, BBSShaders.getFilmColorProgram(), BBSShaders.getFilmBloomProgram(), tanHalfFov);
             }
         }
         BBSHudRendering.render();

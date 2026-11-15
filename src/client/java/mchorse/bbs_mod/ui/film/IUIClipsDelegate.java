@@ -3,11 +3,14 @@ package mchorse.bbs_mod.ui.film;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.film.Film;
+import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.ClipContext;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.function.Consumer;
 
 public interface IUIClipsDelegate extends ICursor
@@ -30,6 +33,16 @@ public interface IUIClipsDelegate extends ICursor
     }
 
     public void pickClip(Clip clip);
+
+    public default boolean isClipHighlighted(Clip clip)
+    {
+        return false;
+    }
+
+    public default List<Replay> getSelectedReplays()
+    {
+        return Collections.emptyList();
+    }
 
     public void setFlight(boolean flight);
 

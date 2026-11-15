@@ -211,6 +211,7 @@ public class UIKeys
     public static final IKey CAMERA_TIMELINE_CONTEXT_COPY = L10n.lang("bbs.ui.camera.timeline.context.copy");
     public static final IKey CAMERA_TIMELINE_CONTEXT_CUT = L10n.lang("bbs.ui.camera.timeline.context.cut");
     public static final IKey CAMERA_TIMELINE_CONTEXT_FROM_PLAYER_RECORDING = L10n.lang("bbs.ui.camera.timeline.context.from_player_recording");
+    public static final IKey CAMERA_TIMELINE_CONTEXT_LINK_REPLAYS = L10n.lang("bbs.ui.camera.timeline.context.link_replays");
     public static final IKey CAMERA_TIMELINE_CONTEXT_PASTE = L10n.lang("bbs.ui.camera.timeline.context.paste");
     public static final IKey CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE = L10n.lang("bbs.ui.camera.timeline.context.record_microphone");
     public static final IKey CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE_COUNTDOWN = L10n.lang("bbs.ui.camera.timeline.context.record_microphone-countdown");
@@ -222,6 +223,7 @@ public class UIKeys
     public static final IKey CAMERA_TIMELINE_CONTEXT_REORGANIZE = L10n.lang("bbs.ui.camera.timeline.context.reorganize");
     public static final IKey CAMERA_TIMELINE_CONTEXT_SHIFT = L10n.lang("bbs.ui.camera.timeline.context.shift");
     public static final IKey CAMERA_TIMELINE_CONTEXT_SHIFT_DURATION = L10n.lang("bbs.ui.camera.timeline.context.shift_duration");
+    public static final IKey CAMERA_TIMELINE_CONTEXT_UNLINK_REPLAYS = L10n.lang("bbs.ui.camera.timeline.context.unlink_replays");
     public static final IKey CAMERA_TIMELINE_INCOMPATIBLE_PASTE = L10n.lang("bbs.ui.camera.timeline.incompatible_paste");
     public static final IKey CAMERA_TIMELINE_KEYS_CLIPS = L10n.lang("bbs.ui.camera.timeline.keys.clips");
     public static final IKey CAMERA_TIMELINE_KEYS_ENABLED = L10n.lang("bbs.ui.camera.timeline.keys.enabled");
@@ -350,18 +352,18 @@ public class UIKeys
     public static final IKey FILM_LAYERS_KEYS_CATEGORY = L10n.lang("keybinds.config.animation_layers.title");
     public static final IKey FILM_LAYERS_MANAGE = L10n.lang("bbs.ui.film.layers.manage");
     public static final IKey FILM_LAYERS_MUTE = L10n.lang("bbs.ui.film.layers.mute");
+    public static final IKey FILM_LAYERS_NAME = L10n.lang("bbs.ui.film.layers.name");
+    public static final IKey FILM_LAYERS_OVERRIDE = L10n.lang("bbs.ui.film.layers.override");
+    public static final IKey FILM_LAYERS_OVERRIDE_TOOLTIP = L10n.lang("bbs.ui.film.layers.override.tooltip");
     public static final IKey FILM_LAYERS_REMOVE = L10n.lang("bbs.ui.film.layers.remove");
-    public static final IKey FILM_LAYERS_RENAME = L10n.lang("bbs.ui.film.layers.rename");
-    public static final IKey FILM_LAYERS_RENAME_DESCRIPTION = L10n.lang("bbs.ui.film.layers.rename-description");
-    public static final IKey FILM_LAYERS_RENAME_TITLE = L10n.lang("bbs.ui.film.layers.rename-title");
     public static final IKey FILM_LAYERS_SELECT_1 = L10n.lang("bbs.ui.film.layers.select_1");
     public static final IKey FILM_LAYERS_SELECT_2 = L10n.lang("bbs.ui.film.layers.select_2");
     public static final IKey FILM_LAYERS_SELECT_3 = L10n.lang("bbs.ui.film.layers.select_3");
     public static final IKey FILM_LAYERS_SELECT_4 = L10n.lang("bbs.ui.film.layers.select_4");
     public static final IKey FILM_LAYERS_SELECT_BASE = L10n.lang("bbs.ui.film.layers.select_base");
-    public static final IKey FILM_LAYERS_WEIGHT = L10n.lang("bbs.ui.film.layers.weight");
-    public static final IKey FILM_LAYERS_WEIGHT_DESCRIPTION = L10n.lang("bbs.ui.film.layers.weight-description");
-    public static final IKey FILM_LAYERS_WEIGHT_TITLE = L10n.lang("bbs.ui.film.layers.weight-title");
+    public static final IKey FILM_LAYERS_SETTINGS = L10n.lang("bbs.ui.film.layers.settings");
+    public static final IKey FILM_LAYERS_SETTINGS_TITLE = L10n.lang("bbs.ui.film.layers.settings-title");
+    public static final IKey FILM_LAYERS_WEIGHT_TRACK = L10n.lang("bbs.ui.film.layers.weight_track");
     public static final IKey FILM_LAYOUT_LOCK = L10n.lang("bbs.ui.film.layout_lock");
     public static final IKey FILM_LAYOUT_PRESETS = L10n.lang("bbs.ui.film.layout_presets");
     public static final IKey FILM_LAYOUT_RESET = L10n.lang("bbs.ui.film.layout_reset");
@@ -425,6 +427,7 @@ public class UIKeys
     public static final IKey FILM_REPLAYS_SECTION_FORM = L10n.lang("bbs.ui.film.replays.section.form");
     public static final IKey FILM_REPLAYS_SECTION_IK = L10n.lang("bbs.ui.film.replays.section.ik");
     public static final IKey FILM_REPLAYS_SECTION_INPUT = L10n.lang("bbs.ui.film.replays.section.input");
+    public static final IKey FILM_REPLAYS_SECTION_LAYER = L10n.lang("bbs.ui.film.replays.section.layer");
     public static final IKey FILM_REPLAYS_SECTION_OPTIONS = L10n.lang("bbs.ui.film.replays.section.options");
     public static final IKey FILM_REPLAYS_SECTION_PHYSICS = L10n.lang("bbs.ui.film.replays.section.physics");
     public static final IKey FILM_REPLAYS_SECTION_POSE = L10n.lang("bbs.ui.film.replays.section.pose");
@@ -442,11 +445,6 @@ public class UIKeys
     public static final IKey FILM_REPLAY_CONTEXT_ADD = L10n.lang("bbs.ui.film.replay.context.add");
     public static final IKey FILM_REPLAY_CONTEXT_ANIMATION_TO_KEYFRAMES = L10n.lang("bbs.ui.film.replay.context.animation_to_keyframes");
     public static final IKey FILM_REPLAY_CONTEXT_MOVE_HERE = L10n.lang("bbs.ui.film.replay.context.move_here");
-    public static final IKey FILM_REPLAY_CONTEXT_PASTE_CURSOR_TICK = L10n.lang("bbs.ui.film.replay.context.paste_cursor_tick");
-    public static final IKey FILM_REPLAY_ENABLED_END = L10n.lang("bbs.ui.film.replay.enabled_end");
-    public static final IKey FILM_REPLAY_ENABLED_REGION = L10n.lang("bbs.ui.film.replay.enabled_region");
-    public static final IKey FILM_REPLAY_ENABLED_REGION_TOOLTIP = L10n.lang("bbs.ui.film.replay.enabled_region-tooltip");
-    public static final IKey FILM_REPLAY_ENABLED_START = L10n.lang("bbs.ui.film.replay.enabled_start");
     public static final IKey FILM_REPLAY_FP = L10n.lang("bbs.ui.film.replay.fp");
     public static final IKey FILM_REPLAY_LABEL = L10n.lang("bbs.ui.film.replay.label");
     public static final IKey FILM_REPLAY_LOOPING_TOOLTIP = L10n.lang("bbs.ui.film.replay.looping-tooltip");
@@ -588,6 +586,8 @@ public class UIKeys
     public static final IKey FORMS_EDITORS_EXTRUDED_TITLE = L10n.lang("bbs.ui.forms.editors.extruded.title");
     public static final IKey FORMS_EDITORS_FRAMEBUFFER_HEIGHT = L10n.lang("bbs.ui.forms.editors.framebuffer.height");
     public static final IKey FORMS_EDITORS_FRAMEBUFFER_RESOLUTION = L10n.lang("bbs.ui.forms.editors.framebuffer.resolution");
+    public static final IKey FORMS_EDITORS_FRAMEBUFFER_SPECULAR = L10n.lang("bbs.ui.forms.editors.framebuffer.specular");
+    public static final IKey FORMS_EDITORS_FRAMEBUFFER_SPECULAR_TOOLTIP = L10n.lang("bbs.ui.forms.editors.framebuffer.specular_tooltip");
     public static final IKey FORMS_EDITORS_FRAMEBUFFER_TITLE = L10n.lang("bbs.ui.forms.editors.framebuffer.title");
     public static final IKey FORMS_EDITORS_FRAMEBUFFER_WIDTH = L10n.lang("bbs.ui.forms.editors.framebuffer.width");
     public static final IKey FORMS_EDITORS_GENERAL = L10n.lang("bbs.ui.forms.editors.general");
@@ -1096,6 +1096,7 @@ public class UIKeys
     public static final IKey POSE_CONTEXT_FIX = L10n.lang("bbs.ui.pose.context.fix");
     public static final IKey POSE_CONTEXT_FIX_TOOLTIP = L10n.lang("bbs.ui.pose.context.fix-tooltip");
     public static final IKey POSE_CONTEXT_FLIP_POSE = L10n.lang("bbs.ui.pose.context.flip_pose");
+    public static final IKey POSE_CONTEXT_KEY_BONES = L10n.lang("bbs.ui.pose.context.key_bones");
     public static final IKey POSE_CONTEXT_NAME = L10n.lang("bbs.ui.pose.context.name");
     public static final IKey POSE_CONTEXT_PASTE = L10n.lang("bbs.ui.pose.context.paste");
     public static final IKey POSE_CONTEXT_RESET = L10n.lang("bbs.ui.pose.context.reset");
@@ -1439,6 +1440,7 @@ public class UIKeys
     public static final IKey TEXTURES_SAVE_WRONG_PATH = L10n.lang("bbs.ui.textures.save_wrong_path");
     public static final IKey TEXTURES_SCALE = L10n.lang("bbs.ui.textures.scale");
     public static final IKey TEXTURES_SCALE_DESCRIPTION = L10n.lang("bbs.ui.textures.scale-description");
+    public static final IKey TEXTURES_SELECTION_INVERT = L10n.lang("bbs.ui.textures.selection_invert");
     public static final IKey TEXTURES_SELECTION_MODE = L10n.lang("bbs.ui.textures.selection_mode");
     public static final IKey TEXTURES_SELECTION_MODE_BRUSH = L10n.lang("bbs.ui.textures.selection_mode.brush");
     public static final IKey TEXTURES_SELECTION_MODE_COLOR = L10n.lang("bbs.ui.textures.selection_mode.color");

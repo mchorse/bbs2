@@ -17,21 +17,62 @@ import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.util.TextureViewAndSampler;
 import mchorse.bbs_mod.camera.clips.misc.Filter;
+import mchorse.bbs_mod.film.filters.ColorFilterType;
 import mchorse.bbs_mod.graphics.shader.BBSMesh;
 import mchorse.bbs_mod.graphics.shader.BBSShader;
 import org.joml.Vector4f;
 import org.joml.Vector4fc;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 public class FilmPostProcessingRenderer implements AutoCloseable
 {
+    private final FilmBloomRenderer bloom = new FilmBloomRenderer();
     private RenderTarget first;
     private RenderTarget second;
 
-    public void render(List<Filter.Pass> filters, RenderTarget target, BBSShader shader, float tanHalfFov)
+    static RenderTarget createTarget(String name, int width, int height)
+    {
+        return new TextureTarget(name, width, height, GpuFormat.RGBA16_FLOAT, null);
+    }
+
+    static void draw(CommandEncoder encoder, BBSShader shader, Map<String, GpuTextureView> textures, GpuTextureView destination, int colorMask, Optional<Vector4fc> clearColor)
+    {
+        GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        BBSShader.DrawState state = new BBSShader.DrawState(PrimitiveTopology.QUADS, false, Optional.empty(), Optional.empty(), destination.texture().getFormat(), colorMask);
+        Map<String, TextureViewAndSampler> samplers = new HashMap<>();
+        BBSMesh.Prepared prepared;
+
+        for (Map.Entry<String, GpuTextureView> entry : textures.entrySet())
+        {
+            samplers.put(entry.getKey(), new TextureViewAndSampler(entry.getValue(), sampler));
+        }
+
+        try (ByteBufferBuilder memory = new ByteBufferBuilder(80))
+        {
+            BufferBuilder builder = new BufferBuilder(memory, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX);
+
+            builder.addVertex(-1F, -1F, 0F).setUv(0F, 0F);
+            builder.addVertex(1F, -1F, 0F).setUv(1F, 0F);
+            builder.addVertex(1F, 1F, 0F).setUv(1F, 1F);
+            builder.addVertex(-1F, 1F, 0F).setUv(0F, 1F);
+
+            try (MeshData mesh = builder.buildOrThrow())
+            {
+                prepared = new BBSMesh(mesh, shader, state, samplers).prepare(encoder);
+            }
+        }
+
+        try (RenderPass pass = encoder.createRenderPass(() -> "BBS film filter", destination, clearColor))
+        {
+            prepared.render(pass);
+        }
+    }
+
+    public void render(List<Filter.Pass> filters, RenderTarget target, BBSShader shader, BBSShader bloomShader, float tanHalfFov)
     {
         if (filters.isEmpty() || target.width <= 0 || target.height <= 0)
         {
@@ -46,11 +87,18 @@ public class FilmPostProcessingRenderer implements AutoCloseable
 
         for (Filter.Pass filter : filters)
         {
-            shader.getUniform("FilterType").set(filter.type());
-            shader.getUniform("Parameters").set(filter.first(), filter.second(), filter.third());
-            shader.getUniform("Strength").set(filter.strength());
-            shader.getUniform("TanHalfFov").set(tanHalfFov);
-            this.draw(encoder, shader, source, destination.getColorTextureView(), ColorTargetState.WRITE_ALL, Optional.empty());
+            if (filter.type() == ColorFilterType.BLOOM.shaderId)
+            {
+                this.bloom.render(encoder, source, destination.getColorTextureView(), target.width, target.height, filter, bloomShader);
+            }
+            else
+            {
+                shader.getUniform("FilterType").set(filter.type());
+                shader.getUniform("Parameters").set(filter.parameters());
+                shader.getUniform("Strength").set(filter.strength());
+                shader.getUniform("TanHalfFov").set(tanHalfFov);
+                draw(encoder, shader, Map.of("Sampler0", source), destination.getColorTextureView(), ColorTargetState.WRITE_ALL, Optional.empty());
+            }
 
             source = destination.getColorTextureView();
             destination = destination == this.first ? this.second : this.first;
@@ -58,7 +106,7 @@ public class FilmPostProcessingRenderer implements AutoCloseable
 
         shader.getUniform("FilterType").set(-1);
         shader.getUniform("Strength").set(0F);
-        this.draw(encoder, shader, source, target.getColorTextureView(), ColorTargetState.WRITE_ALL, Optional.empty());
+        draw(encoder, shader, Map.of("Sampler0", source), target.getColorTextureView(), ColorTargetState.WRITE_ALL, Optional.empty());
     }
 
     /**
@@ -67,7 +115,7 @@ public class FilmPostProcessingRenderer implements AutoCloseable
     public void downsample(GpuTextureView source, GpuTextureView destination, int scale, BBSShader shader)
     {
         shader.getUniform("Scale").set(scale);
-        this.draw(RenderSystem.getDevice().createCommandEncoder(), shader, source, destination, ColorTargetState.WRITE_COLOR, Optional.of(new Vector4f(0F, 0F, 0F, 1F)));
+        draw(RenderSystem.getDevice().createCommandEncoder(), shader, Map.of("Sampler0", source), destination, ColorTargetState.WRITE_COLOR, Optional.of(new Vector4f(0F, 0F, 0F, 1F)));
     }
 
     private void resize(int width, int height)
@@ -77,50 +125,22 @@ public class FilmPostProcessingRenderer implements AutoCloseable
             return;
         }
 
-        this.close();
+        this.closeTargets();
 
         try
         {
-            this.first = new TextureTarget("BBS film filter first", width, height, GpuFormat.RGBA16_FLOAT, null);
-            this.second = new TextureTarget("BBS film filter second", width, height, GpuFormat.RGBA16_FLOAT, null);
+            this.first = createTarget("BBS film filter first", width, height);
+            this.second = createTarget("BBS film filter second", width, height);
         }
         catch (RuntimeException | Error e)
         {
-            this.close();
+            this.closeTargets();
 
             throw e;
         }
     }
 
-    private void draw(CommandEncoder encoder, BBSShader shader, GpuTextureView source, GpuTextureView destination, int colorMask, Optional<Vector4fc> clearColor)
-    {
-        GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-        BBSShader.DrawState state = new BBSShader.DrawState(PrimitiveTopology.QUADS, false, Optional.empty(), Optional.empty(), destination.texture().getFormat(), colorMask);
-        BBSMesh.Prepared prepared;
-
-        try (ByteBufferBuilder memory = new ByteBufferBuilder(80))
-        {
-            BufferBuilder builder = new BufferBuilder(memory, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX);
-
-            builder.addVertex(-1F, -1F, 0F).setUv(0F, 0F);
-            builder.addVertex(1F, -1F, 0F).setUv(1F, 0F);
-            builder.addVertex(1F, 1F, 0F).setUv(1F, 1F);
-            builder.addVertex(-1F, 1F, 0F).setUv(0F, 1F);
-
-            try (MeshData mesh = builder.buildOrThrow())
-            {
-                prepared = new BBSMesh(mesh, shader, state, Map.of("Sampler0", new TextureViewAndSampler(source, sampler))).prepare(encoder);
-            }
-        }
-
-        try (RenderPass pass = encoder.createRenderPass(() -> "BBS film filter", destination, clearColor))
-        {
-            prepared.render(pass);
-        }
-    }
-
-    @Override
-    public void close()
+    private void closeTargets()
     {
         if (this.first != null)
         {
@@ -133,5 +153,12 @@ public class FilmPostProcessingRenderer implements AutoCloseable
             this.second.destroyBuffers();
             this.second = null;
         }
+    }
+
+    @Override
+    public void close()
+    {
+        this.bloom.close();
+        this.closeTargets();
     }
 }

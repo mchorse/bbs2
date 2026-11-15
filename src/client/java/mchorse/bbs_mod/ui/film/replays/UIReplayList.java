@@ -1202,6 +1202,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
             BaseValue.edit(replay, (r) -> r.fromData(replayType));
             replay.category.set("");
+            replay.retainCameraClips(film.camera);
 
             last = replay;
         }

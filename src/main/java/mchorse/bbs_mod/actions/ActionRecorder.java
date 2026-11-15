@@ -5,12 +5,14 @@ import mchorse.bbs_mod.actions.types.ActionClip;
 import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.utils.clips.Clips;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 public class ActionRecorder
 {
     private Film film;
     private ServerPlayer entity;
+    private ServerLevel world;
     private Clips clips = new Clips("...", BBSMod.getFactoryActionClips());
     private int tick;
     private int countdown;
@@ -19,6 +21,8 @@ public class ActionRecorder
     {
         this.film = film;
         this.entity = entity;
+        /* Kept, so a portal during the take does not leave the hold in the old world */
+        this.world = entity.level();
         this.tick = tick;
         this.countdown = countdown;
     }
@@ -26,6 +30,11 @@ public class ActionRecorder
     public Film getFilm()
     {
         return this.film;
+    }
+
+    public ServerLevel getWorld()
+    {
+        return this.world;
     }
 
     public Clips getClips()

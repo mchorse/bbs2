@@ -7,6 +7,7 @@ import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.forms.editors.UIFormUndoHandler;
 import mchorse.bbs_mod.utils.Timer;
+import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 
 import java.util.HashSet;
@@ -89,6 +90,7 @@ public class UIFilmUndoHandler extends UIFormUndoHandler
             path.contains("/form/") ||
             path.endsWith("/actor") ||
             path.endsWith("/enabled") ||
+            path.endsWith("/camera_clips") ||
             path.endsWith("/relative_coordinates") ||
             path.endsWith("/form")
         ) {
@@ -115,6 +117,12 @@ public class UIFilmUndoHandler extends UIFormUndoHandler
             return true;
         }
 
+        /* Replay visibility depends on camera clip timing (see Replay.cameraClips) */
+        if (this.isCameraClipTiming(value))
+        {
+            return true;
+        }
+
         while (value != null)
         {
             if (value instanceof Clips clips && clips.getFactory() == BBSMod.getFactoryActionClips())
@@ -126,5 +134,18 @@ public class UIFilmUndoHandler extends UIFormUndoHandler
         }
 
         return false;
+    }
+
+    private boolean isCameraClipTiming(BaseValue value)
+    {
+        if (value instanceof Clips clips)
+        {
+            return clips.getFactory() == BBSMod.getFactoryCameraClips();
+        }
+
+        return value.getParent() instanceof Clip clip
+            && (value == clip.tick || value == clip.duration)
+            && clip.getParent() instanceof Clips clips
+            && clips.getFactory() == BBSMod.getFactoryCameraClips();
     }
 }

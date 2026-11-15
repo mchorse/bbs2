@@ -3,6 +3,7 @@ package mchorse.bbs_mod.client;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import mchorse.bbs_mod.film.filters.ColorFilterType;
 import mchorse.bbs_mod.graphics.shader.BBSShader;
 import mchorse.bbs_mod.graphics.shader.BBSNativePicker;
 import mchorse.bbs_mod.graphics.shader.BBSUniform;
@@ -26,8 +27,9 @@ public class BBSShaders
     private static final BBSShader SUBTITLES = new BBSShader("subtitles", DefaultVertexFormat.POSITION_TEX_COLOR, List.of("Sampler0"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.floats("Blur", 0.0F, 0.0F), BBSUniform.floats("TextureSize", 0.0F, 0.0F));
     private static final BBSShader SDF_TEXT = new BBSShader("sdf_text", DefaultVertexFormat.POSITION_TEX_COLOR, List.of("Sampler0"), BBSUniform.matrix("ModelViewMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.matrix("ProjMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.floats("ColorModulator", 1F, 1F, 1F, 1F));
     private static final BBSShader SELECTION = new BBSShader("selection", DefaultVertexFormat.POSITION_TEX_COLOR, List.of("Sampler0"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.floats("Phase", 0.0F), BBSUniform.floats("Scale", 1.0F));
-    private static final BBSShader FILM_COLOR = new BBSShader("film_color", DefaultVertexFormat.POSITION_TEX, List.of("Sampler0"), BBSUniform.integer("FilterType", 0), BBSUniform.floats("Parameters", 0.0F, 0.0F, 0.0F), BBSUniform.floats("Strength", 1.0F), BBSUniform.floats("TanHalfFov", 0.7002075F));
+    private static final BBSShader FILM_COLOR = new BBSShader("film_color", DefaultVertexFormat.POSITION_TEX, List.of("Sampler0"), BBSUniform.integer("FilterType", 0), BBSUniform.floatArray("Parameters", ColorFilterType.SLOTS), BBSUniform.floats("Strength", 1.0F), BBSUniform.floats("TanHalfFov", 0.7002075F));
     private static final BBSShader FILM_DOWNSAMPLE = new BBSShader("film_downsample", DefaultVertexFormat.POSITION_TEX, List.of("Sampler0"), BBSUniform.integer("Scale", 1));
+    private static final BBSShader FILM_BLOOM = new BBSShader("film_bloom", DefaultVertexFormat.POSITION_TEX, List.of("Sampler0", "Sampler1"), BBSUniform.integer("Mode", 0), BBSUniform.floats("Parameters", 0.0F, 0.0F, 0.0F), BBSUniform.floats("Strength", 1.0F));
     private static final BBSShader PICKER_PREVIEW = new BBSShader("picker_preview", DefaultVertexFormat.POSITION_TEX_COLOR, List.of("Sampler0"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.floats("ColorModulator", 1.0F, 1.0F, 1.0F, 1.0F), BBSUniform.integer("Target", 0), BBSUniform.floats("HighlightColor", 0.0F, 0.5F, 1.0F, 0.5F));
     private static final BBSShader PICKER_BILLBOARD = new BBSShader("picker_billboard", DefaultVertexFormat.ENTITY, List.of("Sampler0", "Sampler2"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("IViewRotMat", 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.integer("Target", 0));
     private static final BBSShader PICKER_BILLBOARD_NO_SHADING = new BBSShader("picker_billboard_no_shading", DefaultVertexFormat.POSITION_TEX_LIGHTMAP_COLOR, List.of("Sampler0", "Sampler2"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("IViewRotMat", 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.integer("Target", 0));
@@ -49,7 +51,7 @@ public class BBSShaders
 
     public static List<BBSShader> all()
     {
-        List<BBSShader> shaders = new ArrayList<>(List.of(COLOR, TEXTURE, UNPREMULTIPLY, UNLIT, PARTICLES, STRUCTURE, MODEL, FRAMEBUFFER, MULTILINK, SUBTITLES, SDF_TEXT, SELECTION, FILM_COLOR, FILM_DOWNSAMPLE, PICKER_PREVIEW, PICKER_BILLBOARD, PICKER_BILLBOARD_NO_SHADING, PICKER_PARTICLES, PICKER_MODELS, PICKER_BLOCK, TEXTURE_MODEL_PICK, TEXTURE_MODEL_BRUSH));
+        List<BBSShader> shaders = new ArrayList<>(List.of(COLOR, TEXTURE, UNPREMULTIPLY, UNLIT, PARTICLES, STRUCTURE, MODEL, FRAMEBUFFER, MULTILINK, SUBTITLES, SDF_TEXT, SELECTION, FILM_COLOR, FILM_DOWNSAMPLE, FILM_BLOOM, PICKER_PREVIEW, PICKER_BILLBOARD, PICKER_BILLBOARD_NO_SHADING, PICKER_PARTICLES, PICKER_MODELS, PICKER_BLOCK, TEXTURE_MODEL_PICK, TEXTURE_MODEL_BRUSH));
 
         shaders.addAll(BBSNativePicker.all());
 
@@ -124,6 +126,11 @@ public class BBSShaders
     public static BBSShader getFilmDownsampleProgram()
     {
         return FILM_DOWNSAMPLE;
+    }
+
+    public static BBSShader getFilmBloomProgram()
+    {
+        return FILM_BLOOM;
     }
 
     public static BBSShader getPickerPreviewProgram()

@@ -85,13 +85,7 @@ public class CubicVAORenderer extends CubicCubeRenderer
 
             if (this.pass != null && !vao.getParts().isEmpty())
             {
-                for (ModelVAO.Part part : vao.getParts())
-                {
-                    if (this.pass.isVisible(part.element) && this.pass.prepare(entry.getKey(), part.element))
-                    {
-                        ModelVAORenderer.render(this.program, part, stack, r, g, b, a, light, this.overlay);
-                    }
-                }
+                this.renderParts(entry.getKey(), group, vao, stack, r, g, b, a, light);
             }
             else if (this.pass == null || this.pass.prepare(entry.getKey(), group))
             {
@@ -100,5 +94,58 @@ public class CubicVAORenderer extends CubicCubeRenderer
         }
 
         return false;
+    }
+
+    private void renderParts(String material, ModelGroup group, ModelVAO vao, PoseStack stack, float r, float g, float b, float a, int light)
+    {
+        boolean preparesParts = this.pass.preparesParts();
+
+        if (!preparesParts && !this.pass.prepare(material, group))
+        {
+            return;
+        }
+
+        if (preparesParts)
+        {
+            for (ModelVAO.Part part : vao.getParts())
+            {
+                if (this.pass.isVisible(part.element) && this.pass.prepare(material, part.element))
+                {
+                    ModelVAORenderer.render(this.program, part, stack, r, g, b, a, light, this.overlay);
+                }
+            }
+        }
+        else
+        {
+            int start = 0;
+            int end = 0;
+
+            for (ModelVAO.Part part : vao.getParts())
+            {
+                if (!this.pass.isVisible(part.element))
+                {
+                    continue;
+                }
+
+                if (part.first != end)
+                {
+                    this.drawRange(vao, stack, r, g, b, a, light, start, end);
+
+                    start = part.first;
+                }
+
+                end = part.first + part.count;
+            }
+
+            this.drawRange(vao, stack, r, g, b, a, light, start, end);
+        }
+    }
+
+    private void drawRange(ModelVAO vao, PoseStack stack, float r, float g, float b, float a, int light, int start, int end)
+    {
+        if (end > start)
+        {
+            vao.render(this.program, stack, r, g, b, a, light, this.overlay, start, end - start);
+        }
     }
 }

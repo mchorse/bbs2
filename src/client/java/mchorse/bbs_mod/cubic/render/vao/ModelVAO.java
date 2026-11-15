@@ -87,7 +87,7 @@ public class ModelVAO implements IModelVAO
         }
     }
 
-    private void render(BBSShader shader, PoseStack stack, float r, float g, float b, float a, int light, int overlay, int first, int count)
+    public void render(BBSShader shader, PoseStack stack, float r, float g, float b, float a, int light, int overlay, int first, int count)
     {
         if (this.geometry == null || count == 0)
         {
@@ -107,8 +107,8 @@ public class ModelVAO implements IModelVAO
     public class Part implements IModelVAO
     {
         public final Object element;
-        private final int first;
-        private final int count;
+        public final int first;
+        public final int count;
 
         private Part(Object element, int first, int count)
         {

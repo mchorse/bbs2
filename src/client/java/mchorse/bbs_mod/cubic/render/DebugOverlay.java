@@ -1,27 +1,116 @@
 package mchorse.bbs_mod.cubic.render;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.bobj.BOBJBone;
+import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
+import mchorse.bbs_mod.graphics.BBSRenderCommand;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
 import mchorse.bbs_mod.graphics.Draw;
+import mchorse.bbs_mod.graphics.gui.BBSGuiRenderState;
+import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.utils.colors.Colors;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Shared drawing of the model debug overlays: hairline or volumetric, solid or dashed
  * lines, and markers. Everything is emitted through the given matrix from raw vertices
  * and cross-product bases, because {@code Draw.fillBoxTo}'s camera-convention angles
  * diverge under the model stack.
+ *
+ * <p>In the world pass, the overlay is captured into its own commands and an editor viewport
+ * draws them later in the UI pass ({@link #renderInterface}), in the same space as the
+ * gizmo. When no viewport drew it in the previous frame, it draws in the world.</p>
  */
 public final class DebugOverlay
 {
     private static final float FALLBACK_UNIT = 0.25F;
     private static final float EPS = 1.0e-6F;
+
+    private static final List<BBSRenderCommand> DEFERRED = new ArrayList<>();
+
+    private static BBSRenderContext deferredContext;
+    private static boolean deferring;
+    private static boolean claimed;
+
+    private DebugOverlay()
+    {}
+
+    /**
+     * Called at the start of the world pass. The overlay is deferred to the UI pass
+     * only when a viewport drew it in the previous frame.
+     */
+    public static void startFrame()
+    {
+        DEFERRED.clear();
+
+        deferring = claimed;
+        claimed = false;
+    }
+
+    /**
+     * A POSITION_COLOR triangles buffer to emit overlay geometry into. Finish it with {@link #end},
+     * and do not open or close render states in between: a deferred buffer has its own context.
+     */
+    public static BufferBuilder begin()
+    {
+        if (deferring && BBSRendering.isRenderingWorld() && deferredContext == null)
+        {
+            deferredContext = BBSRenderContext.current().child();
+        }
+
+        return BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+    }
+
+    public static void end(BufferBuilder builder)
+    {
+        Draw.drawBuffer(builder);
+
+        if (deferredContext != null)
+        {
+            try (BBSRenderContext context = deferredContext)
+            {
+                deferredContext = null;
+                DEFERRED.addAll(context.snapshot());
+            }
+        }
+    }
+
+    /**
+     * Draw the overlay collected in this frame's world pass over the viewport {@code area},
+     * with the projection the world was rendered with. A viewport must call this every
+     * frame (also when it has nothing to draw), else the overlay goes back to the world pass.
+     */
+    public static void renderInterface(UIContext context, Area area)
+    {
+        claimed = true;
+
+        if (DEFERRED.isEmpty() || area.w <= 0 || area.h <= 0)
+        {
+            DEFERRED.clear();
+
+            return;
+        }
+
+        context.batcher.flush();
+
+        int x = context.globalX(area.x);
+        int y = context.globalY(area.y);
+
+        context.batcher.getContext().guiRenderState.addPicturesInPictureState(new BBSGuiRenderState(List.copyOf(DEFERRED), x, y, x + area.w, y + area.h, context.batcher.getContext().scissorStack.peek()));
+        DEFERRED.clear();
+    }
 
     /**
      * The average REST bone length of the whole rig, so every marker on a model has the
@@ -186,9 +275,6 @@ public final class DebugOverlay
         builder.addVertex(matrix, x2, y2, z2).setColor(col[0], col[1], col[2], a);
         builder.addVertex(matrix, x3, y3, z3).setColor(col[0], col[1], col[2], a);
     }
-
-    private DebugOverlay()
-    {}
 
     public enum Shape
     {

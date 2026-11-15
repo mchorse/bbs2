@@ -43,6 +43,7 @@ import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.Scroll;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
+import mchorse.bbs_mod.ui.utils.TimelineSnap;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
@@ -2464,6 +2465,49 @@ public class UIKeyframes extends UIElement
     }
 
     protected void moveNoKeyframes(UIContext context)
+    {}
+
+    /**
+     * Playhead tick under the mouse. With Shift, it snaps to keyframes, the duration
+     * edges, and whatever {@link #addScrubSnapPoints(TimelineSnap)} adds.
+     */
+    protected double getScrubTick(int mouseX)
+    {
+        double tick = this.fromGraphX(mouseX);
+
+        if (!Window.isShiftPressed())
+        {
+            return tick;
+        }
+
+        TimelineSnap snap = new TimelineSnap(this::toGraphX, mouseX, tick);
+
+        for (UIKeyframeSheet sheet : this.currentGraph.getSheets())
+        {
+            if (sheet.channel == null)
+            {
+                continue;
+            }
+
+            for (Object object : sheet.channel.getKeyframes())
+            {
+                snap.add(((Keyframe) object).getTick());
+            }
+        }
+
+        snap.add(0);
+
+        if (this.getDuration() > 0)
+        {
+            snap.add(this.getDuration());
+        }
+
+        this.addScrubSnapPoints(snap);
+
+        return snap.get();
+    }
+
+    protected void addScrubSnapPoints(TimelineSnap snap)
     {}
 
     /**

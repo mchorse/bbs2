@@ -9,6 +9,7 @@ import io.netty.util.collection.IntObjectMap;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.actions.ActionState;
 import mchorse.bbs_mod.camera.Camera;
+import mchorse.bbs_mod.cubic.render.DebugOverlay;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.Recorder;
 import mchorse.bbs_mod.film.replays.Replay;
@@ -788,7 +789,9 @@ public class UIFilmController extends UIElement
         /* The visual gizmo draws here, before the picking preview, so the bone /
          * sphere hover highlights composite on top of it. It moved out of the
          * world pass into the UI pipeline so its translucent parts blend
-         * correctly (see Gizmo#renderInterface). */
+         * correctly (see Gizmo#renderInterface). The F5 debug overlay draws in
+         * the same space, under the gizmo. */
+        DebugOverlay.renderInterface(context, this.panel.preview.getViewport());
         this.picker.renderGizmo(context);
         this.picker.renderPickingPreview(context, area);
 

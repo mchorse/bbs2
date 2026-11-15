@@ -54,16 +54,36 @@ public final class BBSUniform
         return uniform;
     }
 
+    public static BBSUniform floatArray(String name, int length)
+    {
+        return new BBSUniform(name, Type.FLOAT_ARRAY, length);
+    }
+
     private BBSUniform(String name, Type type)
+    {
+        this(name, type, type.components);
+    }
+
+    private BBSUniform(String name, Type type, int components)
     {
         this.name = name;
         this.type = type;
-        this.values = new int[type.components];
+        this.values = new int[components];
     }
 
     public String name()
     {
         return this.name;
+    }
+
+    public int alignment()
+    {
+        return this.type.alignment;
+    }
+
+    public int size()
+    {
+        return this.type == Type.FLOAT_ARRAY ? this.values.length * this.type.size : this.type.size;
     }
 
     public Type type()
@@ -130,7 +150,12 @@ public final class BBSUniform
     {
         for (int i = 0; i < this.values.length; i++)
         {
-            int componentOffset = this.type == Type.MAT3 ? (i / 3 * 4 + i % 3) * 4 : i * 4;
+            int componentOffset = switch (this.type)
+            {
+                case MAT3 -> (i / 3 * 4 + i % 3) * 4;
+                case FLOAT_ARRAY -> i * this.type.size;
+                default -> i * 4;
+            };
 
             buffer.putInt(offset + componentOffset, this.values[i]);
         }
@@ -144,7 +169,9 @@ public final class BBSUniform
         VEC3(3, 16, 12),
         VEC4(4, 16, 16),
         MAT3(9, 16, 48),
-        MAT4(16, 16, 64);
+        MAT4(16, 16, 64),
+        /** std140 pads every array element to 16 bytes, so size is the stride of one element */
+        FLOAT_ARRAY(1, 16, 16);
 
         public final int components;
         public final int alignment;

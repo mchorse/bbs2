@@ -488,6 +488,21 @@ public final class BBSRenderContext implements AutoCloseable
         this.addAll(commands);
     }
 
+    /**
+     * A nested context with this context's projection, model-view and state. Its commands
+     * are not added here: the caller takes them with {@link #snapshot()} before it closes it.
+     */
+    public BBSRenderContext child()
+    {
+        this.checkCurrent();
+
+        BBSRenderContext child = new BBSRenderContext(this.state.projection, this.modelView.last().pose(), this.colorFormat, this.state.depthTest);
+
+        child.state = new State(this.state);
+
+        return child;
+    }
+
     State pushState()
     {
         this.checkCurrent();

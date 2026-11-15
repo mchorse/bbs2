@@ -27,6 +27,7 @@ public class SelectionTool implements ITextureTool
     private final TextureTools tools;
     private final List<ISelectionMode> modes;
     private final UIIcon modeMenu;
+    private final UIIcon invert;
 
     private ISelectionMode mode;
     private boolean[][] mask;
@@ -39,7 +40,7 @@ public class SelectionTool implements ITextureTool
         this.modes = List.of(new RectangleSelectionMode(), new BrushSelectionMode(tools.brush), new ColorSelectionMode(), new WandSelectionMode());
         this.mode = this.modes.get(0);
         this.modeMenu = TextureToolOptions.createMenu(() -> this.mode.getIcon(), UIKeys.TEXTURES_SELECTION_MODE, this::openModeMenu);
-    }
+        this.invert = TextureToolOptions.createMenu(() -> Icons.EXCHANGE, UIKeys.TEXTURES_SELECTION_INVERT, (b) -> this.invertSelection());    }
 
     @Override
     public Icon getIcon()
@@ -69,7 +70,17 @@ public class SelectionTool implements ITextureTool
     public void addOptions(TextureToolOptions options)
     {
         this.mode.addOptions(options);
-        options.toggle(this.modeMenu);
+        options.toggle(this.modeMenu, this.invert);
+    }
+
+    private void invertSelection()
+    {
+        UIPixelsEditor editor = this.tools.getPainter().getCurrentEditor();
+
+        if (editor != null)
+        {
+            editor.invertSelection();
+        }
     }
 
     private void openModeMenu(UIIcon button)

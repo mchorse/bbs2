@@ -18,7 +18,7 @@ public class WorldMixin
     {
         if ((Object) this instanceof ServerLevel world)
         {
-            BBSMod.getActions().changedBlock(pos, world.getBlockState(pos), world.getBlockEntity(pos));
+            BBSMod.getActions().changedBlock(world, pos);
         }
     }
 }

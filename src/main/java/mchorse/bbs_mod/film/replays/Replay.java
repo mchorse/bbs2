@@ -17,6 +17,7 @@ import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.core.ValueForm;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.settings.values.core.ValueString;
+import mchorse.bbs_mod.settings.values.core.ValueStringList;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
@@ -45,6 +46,7 @@ public class Replay extends ValueGroup
     public final ValueBoolean enabled = new ValueBoolean("enabled", true);
     public final ValueInt enabledStart = new ValueInt("enabled_start", 0, 0, Integer.MAX_VALUE);
     public final ValueInt enabledEnd = new ValueInt("enabled_end", 0, 0, Integer.MAX_VALUE);
+    public final ValueStringList cameraClips = new ValueStringList("camera_clips");
     public final ValueString category = new ValueString("category", "");
     public final ValueString label = new ValueString("label", "");
     public final ValueString nameTag = new ValueString("name_tag", "");
@@ -101,6 +103,7 @@ public class Replay extends ValueGroup
         this.add(this.enabled);
         this.add(this.enabledStart);
         this.add(this.enabledEnd);
+        this.add(this.cameraClips);
         this.add(this.category);
         this.add(this.label);
         this.add(this.nameTag);
@@ -126,11 +129,100 @@ public class Replay extends ValueGroup
 
     public boolean isEnabled(float tick)
     {
+        if (!this.enabled.get())
+        {
+            return false;
+        }
+
+        if (!this.cameraClips.get().isEmpty())
+        {
+            return this.isInsideCameraClips(tick);
+        }
+
         int start = this.enabledStart.get();
         int end = this.enabledEnd.get();
 
-        return this.enabled.get()
-            && ((start == 0 && end == 0) || (tick >= start && tick < end));
+        return (start == 0 && end == 0) || (tick >= start && tick < end);
+    }
+
+    private boolean isInsideCameraClips(float tick)
+    {
+        Film film = Film.getFilm(this);
+
+        if (film == null)
+        {
+            return true;
+        }
+
+        for (String uuid : this.cameraClips.get())
+        {
+            Clip clip = film.camera.getClip(uuid);
+
+            if (clip != null && (clip.isInside(tick) || (clip == film.heldCameraClip && tick == clip.tick.get() + clip.duration.get())))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public boolean isShownInCameraClip(Clip clip)
+    {
+        return this.cameraClips.get().contains(clip.uuid.get());
+    }
+
+    public void showInCameraClips(List<Clip> clips)
+    {
+        List<String> uuids = new ArrayList<>();
+
+        for (Clip clip : clips)
+        {
+            uuids.add(clip.uuid.get());
+        }
+
+        this.setCameraClips(uuids);
+    }
+
+    public void hideFromCameraClips(List<Clip> clips)
+    {
+        List<String> uuids = new ArrayList<>(this.cameraClips.get());
+
+        for (Clip clip : clips)
+        {
+            uuids.remove(clip.uuid.get());
+        }
+
+        this.setCameraClips(uuids);
+    }
+
+    public void inheritCameraClip(Clip original, Clip part)
+    {
+        if (this.isShownInCameraClip(original) && !this.isShownInCameraClip(part))
+        {
+            List<String> uuids = new ArrayList<>(this.cameraClips.get());
+
+            uuids.add(part.uuid.get());
+            this.setCameraClips(uuids);
+        }
+    }
+
+    public void retainCameraClips(Clips camera)
+    {
+        List<String> uuids = new ArrayList<>(this.cameraClips.get());
+
+        if (uuids.removeIf((uuid) -> camera.getClip(uuid) == null))
+        {
+            this.setCameraClips(uuids);
+        }
+    }
+
+    private void setCameraClips(List<String> uuids)
+    {
+        /* Camera clip links replace the legacy visible range */
+        this.enabledStart.set(0);
+        this.enabledEnd.set(0);
+        this.cameraClips.set(uuids);
     }
 
     public String getName()
@@ -173,7 +265,7 @@ public class Replay extends ValueGroup
 
         for (ReplayLayer layer : this.layers.getList())
         {
-            layer.keyframes.shift(tick);
+            layer.shift(tick);
         }
 
         for (KeyframeSection section : this.sections.getList())

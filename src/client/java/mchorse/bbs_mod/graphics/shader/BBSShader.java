@@ -64,11 +64,11 @@ public final class BBSShader
                 throw new IllegalArgumentException("Duplicate uniform: " + uniform.name());
             }
 
-            int alignment = uniform.type().alignment;
+            int alignment = uniform.alignment();
 
             offset = (offset + alignment - 1) / alignment * alignment;
             this.offsets.put(uniform.name(), offset);
-            offset += uniform.type().size;
+            offset += uniform.size();
         }
 
         this.uniformSize = (offset + 15) / 16 * 16;
