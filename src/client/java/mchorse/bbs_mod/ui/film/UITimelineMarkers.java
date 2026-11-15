@@ -7,6 +7,7 @@ import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
+import mchorse.bbs_mod.ui.utils.TimelineSnap;
 import mchorse.bbs_mod.utils.colors.Colors;
 import org.lwjgl.glfw.GLFW;
 
@@ -45,6 +46,23 @@ public class UITimelineMarkers
     public boolean isDragging()
     {
         return this.dragging != null;
+    }
+
+    public void addSnapPoints(TimelineSnap snap)
+    {
+        Film film = this.film.get();
+
+        if (film == null)
+        {
+            return;
+        }
+
+        long offset = this.offset.getAsLong();
+
+        for (Marker marker : film.markers.getList())
+        {
+            snap.add(marker.tick.get() - offset);
+        }
     }
 
     public boolean mouseClicked(UIContext context)

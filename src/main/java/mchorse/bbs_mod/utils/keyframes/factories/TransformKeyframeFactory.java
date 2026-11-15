@@ -113,6 +113,24 @@ public class TransformKeyframeFactory implements IKeyframeFactory<Transform>
     }
 
     @Override
+    public Transform blend(Transform base, Transform value, float weight)
+    {
+        base.lerp(value, weight);
+
+        return base;
+    }
+
+    @Override
+    public Transform difference(Transform value, Transform base)
+    {
+        Transform offset = new Transform();
+
+        offset.setOverlay(value, base);
+
+        return offset;
+    }
+
+    @Override
     public Transform interpolate(Keyframe<Transform> preA, Keyframe<Transform> a, Keyframe<Transform> b, Keyframe<Transform> postB, IInterp interpolation, float x)
     {
         if (interpolation.has(Interpolations.BEZIER))

@@ -85,6 +85,24 @@ public class PoseTransformKeyframeFactory implements IKeyframeFactory<PoseTransf
     }
 
     @Override
+    public PoseTransform blend(PoseTransform base, PoseTransform value, float weight)
+    {
+        base.lerp(value, weight);
+
+        return base;
+    }
+
+    @Override
+    public PoseTransform difference(PoseTransform value, PoseTransform base)
+    {
+        PoseTransform offset = new PoseTransform();
+
+        offset.setOverlay(value, base);
+
+        return offset;
+    }
+
+    @Override
     public PoseTransform interpolate(Keyframe<PoseTransform> preA, Keyframe<PoseTransform> a, Keyframe<PoseTransform> b, Keyframe<PoseTransform> postB, IInterp interpolation, float x)
     {
         if (interpolation.has(Interpolations.BEZIER))

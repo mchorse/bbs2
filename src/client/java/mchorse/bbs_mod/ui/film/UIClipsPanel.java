@@ -7,6 +7,7 @@ import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.data.DataStorageUtils;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.Film;
+import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
@@ -174,6 +175,25 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
     {
         return clip != null ? this.clips.getClipDisplayName(clip) : "";
     }
+
+    @Override
+    public boolean isClipHighlighted(Clip clip)
+    {
+        Film film = this.getFilm();
+        Replay replay = this.filmPanel.getEditorState().getReplay();
+
+        return film != null
+            && replay != null
+            && this.currentSource == film.camera
+            && replay.isShownInCameraClip(clip);
+    }
+
+    @Override
+    public List<Replay> getSelectedReplays()
+    {
+        return this.filmPanel.replayEditor.replaysList.replays.getSelectedReplays();
+    }
+
     @Override
     public void pickClip(Clip clip)
     {

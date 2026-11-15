@@ -1,0 +1,18 @@
+package mchorse.bbs_mod.mixin.client;
+
+import com.mojang.blaze3d.platform.GlStateManager;
+import mchorse.bbs_mod.graphics.SpecularCapture;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(value = GlStateManager.class, remap = false)
+public class GlStateManagerMixin
+{
+    @Inject(method = "_enableBlend", at = @At("TAIL"))
+    private static void bbs$keepSpecularUnblended(CallbackInfo info)
+    {
+        SpecularCapture.onEnableBlend();
+    }
+}

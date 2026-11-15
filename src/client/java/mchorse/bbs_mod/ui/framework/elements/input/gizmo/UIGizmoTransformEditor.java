@@ -456,11 +456,11 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         }
     }
 
-    private UIContext beginEdit()
+    private UIContext beginEdit(GizmoDrag drag)
     {
         UIContext context = this.getContext();
 
-        if (context == null || this.transform == null)
+        if (context == null || this.transform == null || (drag != null && drag.isInert()))
         {
             return null;
         }
@@ -499,7 +499,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     private void enableHotkeyAxis(int mode, Axis axis, GizmoDrag drag)
     {
-        UIContext context = this.beginEdit();
+        UIContext context = this.beginEdit(drag);
 
         if (context == null)
         {
@@ -512,7 +512,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     public void enableMode(int mode, Axis axis, Axis axis2, GizmoDrag drag)
     {
-        UIContext context = this.beginEdit();
+        UIContext context = this.beginEdit(drag);
 
         if (context == null)
         {
@@ -548,7 +548,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     private void enableSphere(RotateKind kind, GizmoDrag drag, boolean hotkeyMode)
     {
-        UIContext context = this.beginEdit();
+        UIContext context = this.beginEdit(drag);
 
         if (context == null)
         {
@@ -571,7 +571,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     public void enableViewRotate(GizmoDrag drag, boolean hotkeyMode)
     {
-        UIContext context = this.beginEdit();
+        UIContext context = this.beginEdit(drag);
 
         if (context == null)
         {
@@ -589,7 +589,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     public void enableScreenTranslate(GizmoDrag drag, boolean hotkeyMode)
     {
-        UIContext context = this.beginEdit();
+        UIContext context = this.beginEdit(drag);
 
         if (context == null)
         {
@@ -602,7 +602,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     public void enableScaleAll(GizmoDrag drag, boolean hotkeyMode)
     {
-        UIContext context = this.beginEdit();
+        UIContext context = this.beginEdit(drag);
 
         if (context == null)
         {
@@ -1013,13 +1013,14 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     private void applyNumericScale(double value)
     {
         boolean all = this.isUniformScale();
-        Vector3f s = new Vector3f(this.session.cache.scale);
+        Vector3f start = this.compositeScale(this.session.cache.scale);
+        Vector3f s = new Vector3f(start);
 
-        if (all || this.session.axis == Axis.X || this.session.axis2 == Axis.X) s.x = (float) (this.session.cache.scale.x * value);
-        if (all || this.session.axis == Axis.Y || this.session.axis2 == Axis.Y) s.y = (float) (this.session.cache.scale.y * value);
-        if (all || this.session.axis == Axis.Z || this.session.axis2 == Axis.Z) s.z = (float) (this.session.cache.scale.z * value);
+        if (all || this.session.axis == Axis.X || this.session.axis2 == Axis.X) s.x = (float) (start.x * value);
+        if (all || this.session.axis == Axis.Y || this.session.axis2 == Axis.Y) s.y = (float) (start.y * value);
+        if (all || this.session.axis == Axis.Z || this.session.axis2 == Axis.Z) s.z = (float) (start.z * value);
 
-        this.setS(null, s.x, s.y, s.z);
+        this.setCompositeS(s.x, s.y, s.z);
     }
 
     private void applyNumericRotate(double value)
@@ -1038,7 +1039,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             return;
         }
 
-        Vector3f source = this.session.cache.rotate;
+        Vector3f source = this.compositeRotate(this.session.cache.rotate);
 
         float rx = MathUtils.toDeg(source.x);
         float ry = MathUtils.toDeg(source.y);
@@ -1048,7 +1049,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         if (this.session.axis == Axis.Y || this.session.axis2 == Axis.Y) ry += value;
         if (this.session.axis == Axis.Z || this.session.axis2 == Axis.Z) rz += value;
 
-        this.setR(null, rx, ry, rz);
+        this.setCompositeR(rx, ry, rz);
     }
 
     private void applyNumericView(double value)
@@ -1068,18 +1069,19 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             return;
         }
 
-        Vector3f source = this.session.cache.rotate;
-        Vector3f live = this.transform.rotate;
+        Vector3f source = this.compositeRotate(this.session.cache.rotate);
+        Vector3f live = this.compositeRotate(this.transform.rotate);
 
         Matrix3f deltaLocal = new Matrix3f().rotation(MathUtils.toRad((float) degrees), parentAxis);
         Vector3f euler = GizmoRotationMath.applyLocalDeltaDeg(deltaLocal, source, live);
 
-        this.setR(null, euler.x, euler.y, euler.z);
+        this.setCompositeR(euler.x, euler.y, euler.z);
     }
 
-    private void applyLocalBodyRotation(double degrees, Vector3f baseRotate)
+    private void applyLocalBodyRotation(double degrees, Vector3f storedRotate)
     {
         float rad = MathUtils.toRad((float) degrees);
+        Vector3f baseRotate = this.compositeRotate(storedRotate);
         Matrix3f rotation = new Matrix3f()
             .rotationZ(baseRotate.z)
             .rotateY(baseRotate.y)
@@ -1092,10 +1094,10 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             GizmoRotationMath.rotateBodyAxis(rotation, rad, this.session.axis2);
         }
 
-        Vector3f live = this.transform.rotate;
+        Vector3f live = this.compositeRotate(this.transform.rotate);
         Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, baseRotate, live);
 
-        this.setR(null, euler.x, euler.y, euler.z);
+        this.setCompositeR(euler.x, euler.y, euler.z);
     }
 
     /** Disable the Ctrl → all-axes scale coupling on this controller (Ctrl still snaps). */
@@ -1171,6 +1173,58 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.preCallback();
         this.transform.rotate.set(MathUtils.toRad((float) x), MathUtils.toRad((float) y), MathUtils.toRad((float) z));
         this.postCallback();
+    }
+
+    @Override
+    public Vector3f compositeRotate(Vector3f stored)
+    {
+        GizmoDrag drag = this.session.drag;
+        Vector3f composite = new Vector3f(stored);
+
+        return drag == null ? composite : composite.mul(drag.gain).add(drag.rotateOffset);
+    }
+
+    @Override
+    public Vector3f compositeScale(Vector3f stored)
+    {
+        GizmoDrag drag = this.session.drag;
+        Vector3f composite = new Vector3f(stored);
+
+        return drag == null ? composite : composite.mul(drag.gain).add(drag.scaleOffset);
+    }
+
+    @Override
+    public void setCompositeR(double x, double y, double z)
+    {
+        GizmoDrag drag = this.session.drag;
+
+        if (drag == null)
+        {
+            this.setR(null, x, y, z);
+        }
+        else if (!drag.isInert())
+        {
+            double ox = MathUtils.toDeg(drag.rotateOffset.x);
+            double oy = MathUtils.toDeg(drag.rotateOffset.y);
+            double oz = MathUtils.toDeg(drag.rotateOffset.z);
+
+            this.setR(null, (x - ox) / drag.gain, (y - oy) / drag.gain, (z - oz) / drag.gain);
+        }
+    }
+
+    @Override
+    public void setCompositeS(double x, double y, double z)
+    {
+        GizmoDrag drag = this.session.drag;
+
+        if (drag == null)
+        {
+            this.setS(null, x, y, z);
+        }
+        else if (!drag.isInert())
+        {
+            this.setS(null, (x - drag.scaleOffset.x) / drag.gain, (y - drag.scaleOffset.y) / drag.gain, (z - drag.scaleOffset.z) / drag.gain);
+        }
     }
 
     @Override
@@ -1360,7 +1414,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
                 }
                 else
                 {
-                    Vector3f vector3f = new Vector3f(vector);
+                    Vector3f vector3f = this.session.mode == 2 ? this.compositeRotate(vector) : this.compositeScale(vector);
 
                     if (this.session.mode == 2)
                     {
@@ -1374,8 +1428,8 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
                     if (!all && this.session.axis2 == Axis.Y) vector3f.y += factor * dx;
                     if (!all && this.session.axis2 == Axis.Z) vector3f.z += factor * dx;
 
-                    if (this.session.mode == 1) this.setS(null, vector3f.x, vector3f.y, vector3f.z);
-                    if (this.session.mode == 2) this.setR(null, vector3f.x, vector3f.y, vector3f.z);
+                    if (this.session.mode == 1) this.setCompositeS(vector3f.x, vector3f.y, vector3f.z);
+                    if (this.session.mode == 2) this.setCompositeR(vector3f.x, vector3f.y, vector3f.z);
                 }
             }
 

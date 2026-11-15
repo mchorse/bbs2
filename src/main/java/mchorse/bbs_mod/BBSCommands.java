@@ -64,7 +64,6 @@ public class BBSCommands
         registerModelBlockCommand(bbs, environment, hasPermissions);
         registerMorphEntityCommand(bbs, environment, hasPermissions);
         registerFilmsCommand(bbs, environment, hasPermissions);
-        registerDCCommand(bbs, environment, hasPermissions);
         registerOnHeadCommand(bbs, environment, hasPermissions);
         registerConfigCommand(bbs, environment, hasPermissions);
         registerCheatsCommand(bbs, environment);
@@ -284,20 +283,6 @@ public class BBSCommands
         );
 
         bbs.then(scene.requires(hasPermissions));
-    }
-
-    private static void registerDCCommand(LiteralArgumentBuilder<ServerCommandSource> bbs, CommandManager.RegistrationEnvironment environment, Predicate<ServerCommandSource> hasPermissions)
-    {
-        LiteralArgumentBuilder<ServerCommandSource> dc = CommandManager.literal("dc");
-        LiteralArgumentBuilder<ServerCommandSource> shutdown = CommandManager.literal("shutdown");
-        LiteralArgumentBuilder<ServerCommandSource> start = CommandManager.literal("start");
-        LiteralArgumentBuilder<ServerCommandSource> stop = CommandManager.literal("stop");
-
-        bbs.then(
-            dc.requires(hasPermissions).then(start.executes(BBSCommands::DCCommandStart))
-                .then(stop.executes(BBSCommands::DCCommandStop))
-                .then(shutdown.executes(BBSCommands::DCCommandShutdown))
-        );
     }
 
     private static void registerOnHeadCommand(LiteralArgumentBuilder<ServerCommandSource> bbs, CommandManager.RegistrationEnvironment environment, Predicate<ServerCommandSource> hasPermissions)
@@ -539,27 +524,6 @@ public class BBSCommands
         {
             ServerNetwork.sendStopFilm(player, filmId);
         }
-
-        return 1;
-    }
-
-    private static int DCCommandShutdown(CommandContext<ServerCommandSource> source)
-    {
-        BBSMod.getActions().resetDamage(source.getSource().getWorld());
-
-        return 1;
-    }
-
-    private static int DCCommandStart(CommandContext<ServerCommandSource> source)
-    {
-        BBSMod.getActions().trackDamage(source.getSource().getWorld());
-
-        return 1;
-    }
-
-    private static int DCCommandStop(CommandContext<ServerCommandSource> source)
-    {
-        BBSMod.getActions().stopDamage(source.getSource().getWorld());
 
         return 1;
     }

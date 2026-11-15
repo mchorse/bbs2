@@ -112,7 +112,7 @@ public class UIModelEditorKeyframes extends UIKeyframes
 
     private void scrub(UIContext context)
     {
-        this.animationEditor.setTick(Math.round(this.fromGraphX(context.mouseX)));
+        this.animationEditor.setTick(Math.round(this.getScrubTick(context.mouseX)));
     }
 
     @Override

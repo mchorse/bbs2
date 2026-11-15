@@ -80,6 +80,22 @@ public class BaseKeyframeFactoryValue <T> extends BaseValueBasic<T>
     }
 
     /**
+     * Attach an empty track without notifying, for editors that always show a row for
+     * this property. An empty track saves exactly like no track, so the data does not
+     * change and undo records nothing.
+     */
+    public KeyframeChannel<T> ensureTrack()
+    {
+        if (this.track == null)
+        {
+            this.track = new KeyframeChannel<>(TRACK_ID, this.factory);
+            this.track.setParent(this);
+        }
+
+        return this.track;
+    }
+
+    /**
      * Detach the track, reverting this property to its static value.
      */
     public void removeTrack()

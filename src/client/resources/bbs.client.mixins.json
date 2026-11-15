@@ -51,7 +51,10 @@
         "LivingEntityRendererMixin",
         "ModelPartMixin",
         "EntityRenderDispatcherMixin",
-        "RenderTickCounterAccessor"
+        "RenderTickCounterAccessor",
+        "ShaderProgramMixin",
+        "ShaderProgramAccessor",
+        "GlStateManagerMixin"
     ],
     "injectors": {
         "defaultRequire": 1

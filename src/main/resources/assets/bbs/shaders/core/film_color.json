@@ -5,7 +5,7 @@
     "samplers": [{ "name": "Sampler0" }],
     "uniforms": [
         { "name": "FilterType", "type": "int", "count": 1, "values": [0] },
-        { "name": "Parameters", "type": "float", "count": 3, "values": [0.0, 0.0, 0.0] },
+        { "name": "Parameters", "type": "float", "count": 8, "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
         { "name": "Strength", "type": "float", "count": 1, "values": [1.0] },
         { "name": "TanHalfFov", "type": "float", "count": 1, "values": [0.7002075] }
     ]

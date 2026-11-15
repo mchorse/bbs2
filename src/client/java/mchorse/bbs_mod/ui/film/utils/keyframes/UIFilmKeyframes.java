@@ -6,6 +6,7 @@ import mchorse.bbs_mod.ui.film.UIClips;
 import mchorse.bbs_mod.ui.film.UITimelineMarkers;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
+import mchorse.bbs_mod.ui.utils.TimelineSnap;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 
 import java.util.function.Consumer;
@@ -82,8 +83,14 @@ public class UIFilmKeyframes extends UIKeyframes
         {
             long offset = this.getClipOffset();
 
-            this.editor.setCursor(Math.max(0, (int) (Math.round(this.fromGraphX(context.mouseX)) + offset)));
+            this.editor.setCursor(Math.max(0, (int) (Math.round(this.getScrubTick(context.mouseX)) + offset)));
         }
+    }
+
+    @Override
+    protected void addScrubSnapPoints(TimelineSnap snap)
+    {
+        this.markers.addSnapPoints(snap);
     }
 
     @Override

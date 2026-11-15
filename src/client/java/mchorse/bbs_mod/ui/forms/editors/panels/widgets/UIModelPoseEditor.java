@@ -5,17 +5,22 @@ import mchorse.bbs_mod.math.Operation;
 import mchorse.bbs_mod.settings.values.IValueListener;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
+import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.pose.UIPoseEditor;
+import mchorse.bbs_mod.ui.utils.presets.UIDataContextMenu;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 import mchorse.bbs_mod.utils.pose.Transform;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -225,6 +230,42 @@ public class UIModelPoseEditor extends UIPoseEditor
 
         pose.fromData(data);
         this.applyPose(pose);
+    }
+
+    @Override
+    protected void fillGroupsMenu(UIDataContextMenu menu)
+    {
+        super.fillGroupsMenu(menu);
+
+        if (this.binding.get() == null)
+        {
+            return;
+        }
+
+        UIIcon keyBones = new UIIcon(Icons.CURVES, (b) -> this.keyBones(this.groups.list.getList()));
+
+        keyBones.tooltip(UIKeys.POSE_CONTEXT_KEY_BONES);
+        menu.row.addBefore(menu.save, keyBones);
+    }
+
+    public void keyBones(Collection<String> bones)
+    {
+        IFormFieldBinding binding = this.binding.get();
+
+        if (binding == null)
+        {
+            return;
+        }
+
+        for (String bone : bones)
+        {
+            ValuePoseTransform property = this.getBoneProperty(bone);
+
+            if (property != null)
+            {
+                binding.addTrack(property);
+            }
+        }
     }
 
     @Override

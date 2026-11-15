@@ -25,6 +25,8 @@ import java.util.function.Supplier;
  */
 public class GizmoDrag
 {
+    /** Below this gain the edited value barely moves what the viewport shows, so the gizmo doesn't edit it. */
+    public static final float MIN_GAIN = 0.05F;
     private static final float PARALLEL_EPSILON = 1.0E-4F;
 
     public final Matrix4f projection = new Matrix4f();
@@ -68,6 +70,30 @@ public class GizmoDrag
      * doesn't have to know which model type it's editing.
      */
     public final Matrix3f rotateAxes = new Matrix3f();
+
+    /**
+     * What the viewport shows for an edited value, per channel: {@code offset + gain * value}.
+     * Animation layers blend the edited value with the rest of the stack, so rotate and
+     * scale gestures work in this composite space and convert back. Translate doesn't
+     * need it: {@link #translateJacobian} is sampled through the composite.
+     */
+    public float gain = 1F;
+    public final Vector3f rotateOffset = new Vector3f();
+    public final Vector3f scaleOffset = new Vector3f();
+
+    public GizmoDrag setBlend(float gain, Vector3f rotateOffset, Vector3f scaleOffset)
+    {
+        this.gain = gain;
+        this.rotateOffset.set(rotateOffset);
+        this.scaleOffset.set(scaleOffset);
+
+        return this;
+    }
+
+    public boolean isInert()
+    {
+        return Math.abs(this.gain) < MIN_GAIN;
+    }
 
     public GizmoDrag setup(Camera camera, Area viewport, Vector3f gizmoOrigin)
     {

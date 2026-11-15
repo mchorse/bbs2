@@ -97,7 +97,7 @@ public class FilmFormFieldBinding implements IFormFieldBinding
         {
             if (c.isEmpty())
             {
-                c.insert(tick, c.getFactory().copy(this.filmPanel.getEditorState().seedKeyframe(property)));
+                c.insert(tick, c.getFactory().copy(this.filmPanel.getEditorState().seedKeyframe(property, tick)));
 
                 /* Auto-key keys a fresh pose bone at every column its siblings already
                  * key, so the whole pose stays keyed together */
@@ -128,7 +128,7 @@ public class FilmFormFieldBinding implements IFormFieldBinding
 
     private boolean shouldKey(BaseKeyframeFactoryValue<?> property)
     {
-        return this.isAnimated(property) || this.filmPanel.isAutoKey() || this.filmPanel.getEditorState().isLayerOffset(property);
+        return this.isAnimated(property) || this.filmPanel.isAutoKey() || this.filmPanel.getEditorState().isLayerEdit(property);
     }
 
     @Override

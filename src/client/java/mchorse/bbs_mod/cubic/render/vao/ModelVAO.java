@@ -116,6 +116,13 @@ public class ModelVAO implements IModelVAO
 
     private void render(VertexFormat format, float r, float g, float b, float a, int light, int overlay, int first, int count)
     {
+        this.bind(format, r, g, b, a, light, overlay);
+        this.draw(first, count);
+        this.unbind();
+    }
+
+    public void bind(VertexFormat format, float r, float g, float b, float a, int light, int overlay)
+    {
         boolean hasShaders = isShadersEnabled();
         int vao = hasShaders || format == VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL ? this.vao : this.vao2;
 
@@ -138,16 +145,23 @@ public class ModelVAO implements IModelVAO
 
         if (hasShaders) GL30.glEnableVertexAttribArray(Attributes.TANGENTS);
         else GL30.glDisableVertexAttribArray(Attributes.TANGENTS);
+    }
 
+    public void draw(int first, int count)
+    {
         GL30.glDrawArrays(GL30.GL_TRIANGLES, first, count);
+    }
+
+    public void unbind()
+    {
         GL30.glBindVertexArray(0);
     }
 
     public class Part implements IModelVAO
     {
         public final Object element;
-        private final int first;
-        private final int count;
+        public final int first;
+        public final int count;
 
         private Part(Object element, int first, int count)
         {

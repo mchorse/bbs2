@@ -14,6 +14,7 @@ import mchorse.bbs_mod.camera.clips.misc.CurveClip;
 import mchorse.bbs_mod.camera.clips.misc.Filter;
 import mchorse.bbs_mod.camera.controller.CameraWorkCameraController;
 import mchorse.bbs_mod.camera.controller.PlayCameraController;
+import mchorse.bbs_mod.cubic.render.DebugOverlay;
 import mchorse.bbs_mod.events.ModelBlockEntityUpdateCallback;
 import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.FilmPostProcessingRenderer;
@@ -413,6 +414,8 @@ public class BBSRendering
             menu.startRenderFrame(mc.getRenderTickCounter().getTickDelta(false));
         }
 
+        DebugOverlay.startFrame();
+
         renderingWorld = true;
         postProcessingPending = true;
 
@@ -511,7 +514,7 @@ public class BBSRendering
             return;
         }
 
-        Consumer<List<Filter.Pass>> postProcessing = (passes) -> POST_PROCESSING.render(passes, mc.getFramebuffer(), BBSShaders.getFilmColorProgram(), tanHalfFov);
+        Consumer<List<Filter.Pass>> postProcessing = (passes) -> POST_PROCESSING.render(passes, mc.getFramebuffer(), BBSShaders.getFilmColorProgram(), BBSShaders.getFilmBloomProgram(), tanHalfFov);
         Batcher2D batcher = getOverlayBatcher(mc);
 
         if (batcher == null)
@@ -734,6 +737,26 @@ public class BBSRendering
         }
 
         IrisUtils.trackTexture(texture);
+    }
+
+    public static int getIrisSpecularTexture(int albedo)
+    {
+        if (!iris)
+        {
+            return 0;
+        }
+
+        return IrisUtils.getSpecularTexture(albedo);
+    }
+
+    public static void setFramebufferSpecular(Texture albedo, int specular)
+    {
+        if (!iris)
+        {
+            return;
+        }
+
+        IrisUtils.setFramebufferSpecular(albedo, specular);
     }
 
     public static float[] calculateTangents(float[] t, float[] v, float[] n, float[] u)

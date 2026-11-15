@@ -8,10 +8,14 @@ import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.factory.IFactory;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 public class Clips extends ValueGroup
 {
@@ -216,6 +220,7 @@ public class Clips extends ValueGroup
 
     public void sync()
     {
+        this.assignUuids();
         this.removeAll();
 
         for (int i = 0, c = this.clips.size(); i < c; i++)
@@ -225,6 +230,55 @@ public class Clips extends ValueGroup
             clip.setId(String.valueOf(i));
             this.add(clip);
         }
+    }
+
+    /**
+     * Give every clip a UUID that is unique within this list. The first clip keeps a
+     * duplicated UUID, so pasted, duplicated and split clips get new ones.
+     */
+    private void assignUuids()
+    {
+        Set<String> used = new HashSet<>();
+        List<Clip> missing = new ArrayList<>();
+
+        for (Clip clip : this.clips)
+        {
+            String uuid = clip.uuid.get();
+
+            if (uuid.isEmpty() || !used.add(uuid))
+            {
+                missing.add(clip);
+            }
+        }
+
+        for (Clip clip : missing)
+        {
+            String seed = this.clips.indexOf(clip) + ":" + this.factory.toData(clip);
+            String uuid = UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8)).toString();
+
+            /* Not random: the server and the client load the same old film separately,
+             * and both must get the same UUIDs */
+            while (!used.add(uuid))
+            {
+                seed += "+";
+                uuid = UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8)).toString();
+            }
+
+            clip.uuid.set(uuid);
+        }
+    }
+
+    public Clip getClip(String uuid)
+    {
+        for (Clip clip : this.clips)
+        {
+            if (clip.uuid.get().equals(uuid))
+            {
+                return clip;
+            }
+        }
+
+        return null;
     }
 
     public List<Clip> get()

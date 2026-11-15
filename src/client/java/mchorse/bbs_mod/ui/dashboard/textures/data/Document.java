@@ -214,6 +214,40 @@ public class Document implements IMapSerializable
         return new Color(r, g, b, a);
     }
 
+    /**
+     * Combined alpha at a document pixel of every visible layer except {@code exclude}.
+     * Layer opacity is ignored.
+     */
+    public float getAlphaAt(int x, int y, TextureLayer exclude)
+    {
+        float a = 0F;
+
+        for (TextureLayer layer : this.layers)
+        {
+            if (layer == exclude || !layer.visible || layer.pixels == null)
+            {
+                continue;
+            }
+
+            int lx = x - layer.offsetX;
+            int ly = y - layer.offsetY;
+
+            if (lx < 0 || ly < 0 || lx >= layer.pixels.width || ly >= layer.pixels.height)
+            {
+                continue;
+            }
+
+            Color source = layer.pixels.getColor(lx, ly);
+
+            if (source != null)
+            {
+                a = 1F - (1F - source.a) * (1F - a);
+            }
+        }
+
+        return a;
+    }
+
     /** Flatten the visible layers (respecting opacity) into a freshly allocated {@link Pixels}. */
     public Pixels flatten()
     {

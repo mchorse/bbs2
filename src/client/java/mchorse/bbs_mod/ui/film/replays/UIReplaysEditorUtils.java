@@ -922,7 +922,7 @@ public class UIReplaysEditorUtils
             {
                 Object value = seed == null ? null : seed.get();
 
-                Object seedValue = value == null ? panel.getEditorState().seedKeyframe(property) : value;
+                Object seedValue = value == null ? panel.getEditorState().seedKeyframe(property, tick) : value;
 
                 c.insert(tick, c.getFactory().copy(seedValue));
 
@@ -1345,6 +1345,11 @@ public class UIReplaysEditorUtils
                 for (KeyframeChannel<?> channel : layer.keyframes.channels.values())
                 {
                     channel.insertSpace(where, amount);
+                }
+
+                if (layer.weight.hasTrack())
+                {
+                    layer.weight.getTrack().insertSpace(where, amount);
                 }
             }
         }

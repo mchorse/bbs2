@@ -37,10 +37,10 @@ public class UIPathPoints extends UIElement
 
         this.add = new UIIcon(Icons.ADD, (b) -> this.addPoint());
         this.add.tooltip(UIKeys.CAMERA_PANELS_POINTS_CONTEXT_ADD);
-        this.add.relative(this).wh(20, 20);
+        this.add.relative(this).x(1F, -20).wh(20, 20);
         this.remove = new UIIcon(Icons.REMOVE, (b) -> this.removePoint());
         this.remove.tooltip(UIKeys.CAMERA_PANELS_POINTS_CONTEXT_REMOVE);
-        this.remove.relative(this).x(1F, -20).wh(20, 20);
+        this.remove.relative(this).wh(20, 20);
 
         this.add(this.add, this.remove);
 

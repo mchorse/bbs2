@@ -21,6 +21,7 @@ public class BBSShaders
     private static ShaderProgram selection;
     private static ShaderProgram filmColor;
     private static ShaderProgram filmDownsample;
+    private static ShaderProgram filmBloom;
 
     private static ShaderProgram pickerPreview;
     private static ShaderProgram pickerBillboard;
@@ -48,6 +49,8 @@ public class BBSShaders
         filmColor = null;
         if (filmDownsample != null) filmDownsample.close();
         filmDownsample = null;
+        if (filmBloom != null) filmBloom.close();
+        filmBloom = null;
 
         if (pickerPreview != null) pickerPreview.close();
         if (pickerBillboard != null) pickerBillboard.close();
@@ -71,6 +74,7 @@ public class BBSShaders
             selection = new ShaderProgram(factory, "selection", VertexFormats.POSITION_TEXTURE_COLOR);
             filmColor = new ShaderProgram(factory, "film_color", VertexFormats.POSITION_TEXTURE);
             filmDownsample = new ShaderProgram(factory, "film_downsample", VertexFormats.POSITION_TEXTURE);
+            filmBloom = new ShaderProgram(factory, "film_bloom", VertexFormats.POSITION_TEXTURE);
 
             pickerPreview = new ShaderProgram(factory, "picker_preview", VertexFormats.POSITION_TEXTURE_COLOR);
             pickerBillboard = new ShaderProgram(factory, "picker_billboard", VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
@@ -120,6 +124,11 @@ public class BBSShaders
     public static ShaderProgram getFilmDownsampleProgram()
     {
         return filmDownsample;
+    }
+
+    public static ShaderProgram getFilmBloomProgram()
+    {
+        return filmBloom;
     }
 
     public static ShaderProgram getPickerPreviewProgram()

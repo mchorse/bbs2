@@ -4,6 +4,7 @@ import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.film.replays.ReplayKeyframes;
 import mchorse.bbs_mod.film.replays.ReplayLayer;
+import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.utils.clips.Clip;
@@ -125,14 +126,22 @@ public class FilmEditorContext
             return null;
         }
 
-        List<ReplayLayer> layers = this.replay.layers.getList();
+        ReplayLayer layer = this.getActiveReplayLayer();
 
-        if (this.activeLayer >= 0 && this.activeLayer < layers.size())
+        return layer == null ? this.replay.animation : layer.keyframes;
+    }
+
+    /** The active layer, or null when the base cluster is active. */
+    public ReplayLayer getActiveReplayLayer()
+    {
+        if (this.replay == null)
         {
-            return layers.get(this.activeLayer).keyframes;
+            return null;
         }
 
-        return this.replay.animation;
+        List<ReplayLayer> layers = this.replay.layers.getList();
+
+        return this.activeLayer >= 0 && this.activeLayer < layers.size() ? layers.get(this.activeLayer) : null;
     }
 
     /**
@@ -161,27 +170,37 @@ public class FilmEditorContext
     }
 
     /**
-     * Whether the given property's edits on the active cluster are additive offsets
-     * (an additive factory while a layer is selected). Those must never write the
-     * form's static pose, and a fresh key is identity rather than the composite.
+     * Whether the given property's edits go to the active layer (a layered factory
+     * while a layer is selected). Those must never write the form's static pose.
      */
+    public boolean isLayerEdit(BaseKeyframeFactoryValue<?> property)
+    {
+        return this.getActiveReplayLayer() != null && property != null && property.getFactory().isAdditive();
+    }
+
+    /** Whether the given property's edits on the active cluster are additive offsets rather than absolute values. */
     public boolean isLayerOffset(BaseKeyframeFactoryValue<?> property)
     {
-        return this.activeLayer >= 0 && property != null && property.getFactory().isAdditive();
+        return this.isLayerEdit(property) && !this.getActiveReplayLayer().isOverride();
     }
 
     /**
-     * The value a fresh keyframe on the active cluster should hold. Additive layers
-     * store offsets, so a new layer key is identity; the base cluster copies the
-     * current value so inserting a key does not pop.
+     * The value a fresh keyframe on the active cluster should hold, so inserting a key
+     * does not pop: identity on an additive layer, the composite below the layer on an
+     * override layer, and the current value on the base cluster.
      */
-    public <T> T seedKeyframe(BaseKeyframeFactoryValue<T> property)
+    public <T> T seedKeyframe(BaseKeyframeFactoryValue<T> property, float tick)
     {
         IKeyframeFactory<T> factory = property.getFactory();
 
         if (this.isLayerOffset(property))
         {
             return factory.createEmpty();
+        }
+
+        if (this.isLayerEdit(property))
+        {
+            return this.replay.layers.evaluate(property, FormUtils.getPropertyPath(property), this.replay.getTick(tick), this.replay.animation, this.getActiveReplayLayer());
         }
 
         return factory.copy(property.get());

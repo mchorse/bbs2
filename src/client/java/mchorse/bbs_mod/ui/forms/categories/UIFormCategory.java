@@ -29,6 +29,7 @@ import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
+import mchorse.bbs_mod.ui.utils.keys.KeyCodes;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.MinecraftClient;
@@ -194,9 +195,14 @@ public class UIFormCategory extends UIElement
             return;
         }
 
+        String qwerty = KeyCodes.cyrillicToQwerty(this.search);
+
         for (Form form : this.category.getForms())
         {
-            if (form.getFormId().toLowerCase().contains(search) || form.getDisplayName().toLowerCase().contains(search))
+            String id = form.getFormId().toLowerCase();
+            String name = form.getDisplayName().toLowerCase();
+
+            if (id.contains(this.search) || id.contains(qwerty) || name.contains(this.search) || name.contains(qwerty))
             {
                 this.searched.add(form);
             }

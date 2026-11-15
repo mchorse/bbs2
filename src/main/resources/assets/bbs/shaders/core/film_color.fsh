@@ -2,7 +2,7 @@
 
 uniform sampler2D Sampler0;
 uniform int FilterType;
-uniform vec3 Parameters;
+uniform float Parameters[8];
 uniform float Strength;
 uniform float TanHalfFov;
 
@@ -27,6 +27,42 @@ vec3 toSRGB(vec3 color)
     vec3 srgb = mix(1.055 * pow(magnitude, vec3(1.0 / 2.4)) - 0.055, magnitude * 12.92, lessThanEqual(magnitude, vec3(0.0031308)));
 
     return sign(color) * srgb;
+}
+
+/* The W3C "color" blend mode: the hue and saturation of the tint with the
+ * luminance of the source, so black stays black and white stays white. */
+vec3 colorize(vec3 color, vec3 tint)
+{
+    float luma = clamp(dot(color, LUMA), 0.0, 1.0);
+    vec3 result = tint + (luma - dot(tint, LUMA));
+    float low = min(result.r, min(result.g, result.b));
+    float high = max(result.r, max(result.g, result.b));
+
+    if (low < 0.0)
+    {
+        result = luma + (result - luma) * luma / max(luma - low, 0.0001);
+    }
+
+    if (high > 1.0)
+    {
+        result = luma + (result - luma) * (1.0 - luma) / max(high - luma, 0.0001);
+    }
+
+    return result;
+}
+
+/* 0 degrees runs from left to right, counter-clockwise. The ramp ends at the frame corners at any angle */
+vec3 colorRamp(vec2 uv)
+{
+    vec2 size = vec2(textureSize(Sampler0, 0));
+    vec2 aspect = vec2(size.x / size.y, 1.0);
+    float angle = radians(Parameters[6]);
+    vec2 direction = vec2(cos(angle), sin(angle));
+    float factor = clamp(dot((uv * 2.0 - 1.0) * aspect, direction) / dot(aspect, abs(direction)), -1.0, 1.0) * 0.5 + 0.5;
+    vec3 first = vec3(Parameters[0], Parameters[1], Parameters[2]);
+    vec3 second = vec3(Parameters[3], Parameters[4], Parameters[5]);
+
+    return toSRGB(mix(toLinear(first), toLinear(second), factor));
 }
 
 vec3 shiftHue(vec3 color, float degrees)
@@ -86,8 +122,8 @@ vec4 fishEye(vec2 uv)
 {
     vec2 size = vec2(textureSize(Sampler0, 0));
     vec2 aspect = vec2(size.x / size.y, 1.0);
-    float k = 1.0 - clamp(Parameters.x * Strength, 0.0, 2.0);
-    float zoom = max(mix(1.0, Parameters.y, Strength), 0.0001);
+    float k = 1.0 - clamp(Parameters[0] * Strength, 0.0, 2.0);
+    float zoom = max(mix(1.0, Parameters[1], Strength), 0.0001);
     float diagonal = length(aspect);
     float focal = diagonal / projectLens(atan(diagonal * TanHalfFov), k) * zoom;
     vec2 point = (uv * 2.0 - 1.0) * aspect;
@@ -107,7 +143,7 @@ vec4 fishEye(vec2 uv)
     }
 
     vec4 color = texture(Sampler0, source);
-    float softness = clamp(Parameters.z * Strength, 0.0, 1.0);
+    float softness = clamp(Parameters[2] * Strength, 0.0, 1.0);
 
     if (softness > 0.0 && radius > 0.000001)
     {
@@ -128,7 +164,7 @@ vec4 chromaticAberration(vec2 uv)
     vec2 aspect = vec2(size.x / size.y, 1.0);
     vec2 offset = uv - 0.5;
     float radius = length(offset * aspect) / length(aspect * 0.5);
-    vec2 shift = offset * (Parameters.x * Strength * 0.01) * pow(max(radius, 0.0001), max(Parameters.y, 0.0) - 1.0);
+    vec2 shift = offset * (Parameters[0] * Strength * 0.01) * pow(max(radius, 0.0001), max(Parameters[1], 0.0) - 1.0);
     vec3 color = vec3(0.0);
     vec3 total = vec3(0.0);
 
@@ -164,48 +200,48 @@ void main()
 
     if (FilterType == 0)
     {
-        color = toSRGB(toLinear(color) * exp2(Parameters.x));
+        color = toSRGB(toLinear(color) * exp2(Parameters[0]));
     }
     else if (FilterType == 1)
     {
-        color = (color - 0.5) * Parameters.y + 0.5 + Parameters.x;
+        color = (color - 0.5) * Parameters[1] + 0.5 + Parameters[0];
     }
     else if (FilterType == 2)
     {
-        if (Parameters.x != 0.0)
+        if (Parameters[0] != 0.0)
         {
-            color = shiftHue(color, Parameters.x);
+            color = shiftHue(color, Parameters[0]);
         }
 
-        color = mix(vec3(dot(color, LUMA)), color, Parameters.y);
+        color = mix(vec3(dot(color, LUMA)), color, Parameters[1]);
     }
     else if (FilterType == 3)
     {
-        vec3 bias = vec3(Parameters.x * 0.5 + Parameters.y * 0.25, -Parameters.y * 0.25, -Parameters.x * 0.5 + Parameters.y * 0.25);
+        vec3 bias = vec3(Parameters[0] * 0.5 + Parameters[1] * 0.25, -Parameters[1] * 0.25, -Parameters[0] * 0.5 + Parameters[1] * 0.25);
         vec3 balance = exp2(bias - max(bias.r, max(bias.g, bias.b)));
 
         color *= balance / dot(balance, LUMA);
     }
     else if (FilterType == 4)
     {
-        float range = Parameters.y - Parameters.x;
+        float range = Parameters[1] - Parameters[0];
 
         if (abs(range) < 0.0001)
         {
             range = range < 0.0 ? -0.0001 : 0.0001;
         }
 
-        vec3 levels = clamp((color - Parameters.x) / range, 0.0, 1.0);
+        vec3 levels = clamp((color - Parameters[0]) / range, 0.0, 1.0);
 
-        if (Parameters.z == 0.0)
+        if (Parameters[2] == 0.0)
         {
             color = step(vec3(1.0), levels);
         }
         else
         {
-            color = pow(levels, vec3(1.0 / Parameters.z));
+            color = pow(levels, vec3(1.0 / Parameters[2]));
 
-            if (Parameters.z < 0.0)
+            if (Parameters[2] < 0.0)
             {
                 color = mix(color, vec3(65504.0), equal(levels, vec3(0.0)));
             }
@@ -217,7 +253,11 @@ void main()
         float low = min(color.r, min(color.g, color.b));
         float saturation = clamp((high - low) / max(abs(high), 0.0001), 0.0, 1.0);
 
-        color = mix(vec3(dot(color, LUMA)), color, 1.0 + Parameters.x * (1.0 - saturation));
+        color = mix(vec3(dot(color, LUMA)), color, 1.0 + Parameters[0] * (1.0 - saturation));
+    }
+    else if (FilterType == 8)
+    {
+        color = colorize(color, colorRamp(texCoord));
     }
 
     vec3 result = mix(source.rgb, color, Strength);
