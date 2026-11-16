@@ -234,10 +234,11 @@ public class ReplayLayers extends ValueList<ReplayLayer>
     public <T> void applyLive(BaseKeyframeFactoryValue<T> leaf, String path, float tick, ReplayKeyframes base, ReplayLayer liveLayer, T overlay)
     {
         IKeyframeFactory<T> factory = leaf.getFactory();
+        boolean driven = drives(base.get(path), factory);
 
         if (!factory.isAdditive())
         {
-            leaf.setRuntimeValue(overlay);
+            leaf.setRuntimeValue(driven ? overlay : null);
 
             return;
         }
@@ -275,9 +276,19 @@ public class ReplayLayers extends ValueList<ReplayLayer>
             }
         }
 
-        /* No layers to fold: keep the live object itself so a static base edit
-         * is not trapped behind a stale runtime copy. */
-        leaf.setRuntimeValue(liveLayer == null && !folded ? overlay : value);
+        if (!driven && !folded)
+        {
+            /* Apply never revisits a path that nothing drives, so a pin there would outlive
+             * the edit and hide later static changes (undo swaps the value instance). The
+             * composite is the static value itself, so no pin is needed. */
+            leaf.setRuntimeValue(null);
+        }
+        else
+        {
+            /* No layers to fold: keep the live object itself so the edit is not trapped
+             * behind a runtime copy. */
+            leaf.setRuntimeValue(liveLayer == null && !folded ? overlay : value);
+        }
     }
 
     /**
