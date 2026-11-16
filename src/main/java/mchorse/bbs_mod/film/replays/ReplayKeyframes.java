@@ -18,7 +18,9 @@ import mchorse.bbs_mod.utils.pose.PoseTransform;
 import mchorse.bbs_mod.utils.pose.Transform;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 public class ReplayKeyframes extends ValueGroup
 {
@@ -28,6 +30,7 @@ public class ReplayKeyframes extends ValueGroup
 
     private final boolean persistEmptyChannels;
     private final Map<String, String[]> segmentCache = new HashMap<>();
+    private final Set<String> applied = new HashSet<>();
 
     public final Map<String, KeyframeChannel> channels = new HashMap<>();
     public final KeyframeSections sections = new KeyframeSections("sections");
@@ -145,6 +148,8 @@ public class ReplayKeyframes extends ValueGroup
                 this.applyValue(kfValue, channel, tick);
             }
         }
+
+        this.clearDropped(root);
     }
 
     private String[] segments(String path)
@@ -174,6 +179,29 @@ public class ReplayKeyframes extends ValueGroup
         T value = channel.interpolate(tick, kvValue.getOriginalValue());
 
         kvValue.setRuntimeValue(kvValue.getFactory().copy(value));
+    }
+
+    /**
+     * Revert properties whose channel is gone since the last apply. Undo/redo replace
+     * the channels through {@link #fromData}, which can't reach the form.
+     */
+    private void clearDropped(Form root)
+    {
+        if (this.applied.equals(this.channels.keySet()))
+        {
+            return;
+        }
+
+        for (String path : this.applied)
+        {
+            if (!this.channels.containsKey(path))
+            {
+                this.clearRuntime(root, path);
+            }
+        }
+
+        this.applied.clear();
+        this.applied.addAll(this.channels.keySet());
     }
 
     public void reset(Form root)

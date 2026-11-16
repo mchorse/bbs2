@@ -46,6 +46,7 @@ public class UIGeneralFormPanel extends UIFormPanel<Form>
             this.form.hotkey.set(combo.keys.isEmpty() ? 0 : combo.keys.get(0));
         });
         this.hotkey.single().tooltip(UIKeys.FORMS_EDITORS_GENERAL_HOTKEY);
+        this.sync(this.hotkey, () -> this.form.hotkey, () -> this.hotkey.reading, (value) -> this.hotkey.setKeyCombo(new KeyCombo(IKey.EMPTY, value)));
 
         this.visible = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_VISIBLE, (b) -> this.setValue(this.form.visible, b.getValue()));
         this.animate(this.visible, () -> this.form.visible);
@@ -59,30 +60,40 @@ public class UIGeneralFormPanel extends UIFormPanel<Form>
         this.animate(this.shaderShadow, () -> this.form.shaderShadow);
         this.additiveColor = new UIToggle(UIKeys.FORMS_EDITORS_ADDITIVE_COLOR, (b) -> this.setValue(this.form.additiveColor, b.getValue()));
         this.animate(this.additiveColor, () -> this.form.additiveColor);
-        this.uiScale = new UITrackpad((v) -> this.setValue(this.form.uiScale, v.floatValue()));
+        this.uiScale = new UITrackpad((v) -> this.form.uiScale.set(v.floatValue()));
         this.uiScale.limit(0.01D, 100D);
+        this.sync(this.uiScale, () -> this.form.uiScale);
         this.name = new UITextbox(120, (t) -> this.form.name.set(t));
+        this.sync(this.name, () -> this.form.name);
 
         this.transform = new UIPropTransform();
         this.animate(this.transform, () -> this.form.transform);
         this.transform.enableHotkeys();
 
         this.hitbox = new UIToggle(UIKeys.CAMERA_PANELS_ENABLED, (b) -> this.form.hitbox.set(b.getValue()));
+        this.sync(this.hitbox, () -> this.form.hitbox);
         this.hitboxWidth = new UITrackpad((v) -> this.form.hitboxWidth.set(v.floatValue()));
         this.hitboxWidth.limit(0).tooltip(UIKeys.FORMS_EDITORS_GENERAL_HITBOX_WIDTH);
+        this.sync(this.hitboxWidth, () -> this.form.hitboxWidth);
         this.hitboxHeight = new UITrackpad((v) -> this.form.hitboxHeight.set(v.floatValue()));
         this.hitboxHeight.limit(0).tooltip(UIKeys.FORMS_EDITORS_GENERAL_HITBOX_HEIGHT);
+        this.sync(this.hitboxHeight, () -> this.form.hitboxHeight);
         this.hitboxSneakMultiplier = new UITrackpad((v) -> this.form.hitboxSneakMultiplier.set(v.floatValue()));
         this.hitboxSneakMultiplier.limit(0, 1);
+        this.sync(this.hitboxSneakMultiplier, () -> this.form.hitboxSneakMultiplier);
         this.hitboxEyeHeight = new UITrackpad((v) -> this.form.hitboxEyeHeight.set(v.floatValue()));
         this.hitboxEyeHeight.limit(0, 1);
+        this.sync(this.hitboxEyeHeight, () -> this.form.hitboxEyeHeight);
 
         this.hp = new UITrackpad((v) -> this.form.hp.set(v.floatValue()));
         this.hp.limit(1F);
+        this.sync(this.hp, () -> this.form.hp);
         this.speed = new UITrackpad((v) -> this.form.speed.set(v.floatValue()));
         this.speed.limit(0F);
+        this.sync(this.speed, () -> this.form.speed);
         this.stepHeight = new UITrackpad((v) -> this.form.stepHeight.set(v.floatValue()));
         this.stepHeight.limit(0F);
+        this.sync(this.stepHeight, () -> this.form.stepHeight);
 
         UISection display = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_DISPLAY);
 
@@ -129,21 +140,8 @@ public class UIGeneralFormPanel extends UIFormPanel<Form>
     {
         super.startEdit(form);
 
-        this.hotkey.setKeyCombo(new KeyCombo(IKey.EMPTY, form.hotkey.get()));
-
-        /* The animated fields keep themselves fresh through their bindings */
-        this.name.setText(form.name.get());
+        /* The other fields keep themselves fresh through their bindings */
         this.transform.setTransform(form.transform.get());
-
-        this.hitbox.setValue(form.hitbox.get());
-        this.hitboxWidth.setValue(form.hitboxWidth.get());
-        this.hitboxHeight.setValue(form.hitboxHeight.get());
-        this.hitboxSneakMultiplier.setValue(form.hitboxSneakMultiplier.get());
-        this.hitboxEyeHeight.setValue(form.hitboxEyeHeight.get());
-
-        this.hp.setValue(form.hp.get());
-        this.speed.setValue(form.speed.get());
-        this.stepHeight.setValue(form.stepHeight.get());
 
         this.options.resize();
     }
