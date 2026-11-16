@@ -178,46 +178,65 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
     protected UITrackpad animate(UITrackpad field, Supplier<? extends BaseKeyframeFactoryValue<? extends Number>> property)
     {
         this.decorateAnimatable(field, property);
-        this.sync(field, () -> field.isDragging() || field.textbox.isFocused(), property, (value) -> field.setValue(value.doubleValue()));
 
-        return field;
+        return this.sync(field, property);
     }
 
     protected UIToggle animate(UIToggle field, Supplier<? extends BaseKeyframeFactoryValue<Boolean>> property)
     {
         this.decorateAnimatable(field, property);
-        this.sync(field, () -> false, property, field::setValue);
 
-        return field;
+        return this.sync(field, property);
     }
 
     protected UITextbox animate(UITextbox field, Supplier<? extends BaseKeyframeFactoryValue<String>> property)
     {
         this.decorateAnimatable(field, property);
-        this.sync(field, () -> field.textbox.isFocused(), property, field::setText);
 
-        return field;
+        return this.sync(field, property);
     }
 
     protected UIColor animate(UIColor field, Supplier<? extends BaseKeyframeFactoryValue<Color>> property)
     {
         this.decorateAnimatable(field, property);
-        this.sync(field, () -> field.picker.hasParent(), property, (value) -> field.setColor(value.getARGBColor()));
 
-        return field;
+        return this.sync(field, property);
     }
 
     protected <V, E extends UIElement> E animate(E field, Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property, Supplier<Boolean> busy, Consumer<? super V> display)
     {
         this.decorateAnimatable(field, property);
-        this.sync(field, busy, property, display);
 
-        return field;
+        return this.sync(field, property, busy, display);
     }
 
-    private <V> void sync(UIElement field, Supplier<Boolean> busy, Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property, Consumer<? super V> display)
+    /* Display sync only, for properties that can't have tracks (animate = decoration + sync) */
+
+    protected UITrackpad sync(UITrackpad field, Supplier<? extends BaseKeyframeFactoryValue<? extends Number>> property)
+    {
+        return this.sync(field, property, () -> field.isDragging() || field.textbox.isFocused(), (value) -> field.setValue(value.doubleValue()));
+    }
+
+    protected UIToggle sync(UIToggle field, Supplier<? extends BaseKeyframeFactoryValue<Boolean>> property)
+    {
+        return this.sync(field, property, () -> false, field::setValue);
+    }
+
+    protected UITextbox sync(UITextbox field, Supplier<? extends BaseKeyframeFactoryValue<String>> property)
+    {
+        return this.sync(field, property, () -> field.textbox.isFocused(), field::setText);
+    }
+
+    protected UIColor sync(UIColor field, Supplier<? extends BaseKeyframeFactoryValue<Color>> property)
+    {
+        return this.sync(field, property, () -> field.picker.hasParent(), (value) -> field.setColor(value.getARGBColor()));
+    }
+
+    protected <V, E extends UIElement> E sync(E field, Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property, Supplier<Boolean> busy, Consumer<? super V> display)
     {
         field.add(new Sync<>(new FormBinding<>(property), busy, display));
+
+        return field;
     }
 
     protected UIPropTransform animate(UIPropTransform field, Supplier<? extends BaseKeyframeFactoryValue<Transform>> property)
