@@ -65,6 +65,16 @@ vec3 colorRamp(vec2 uv)
     return toSRGB(mix(toLinear(first), toLinear(second), factor));
 }
 
+/* Size 1 is the ellipse that touches the frame edges. The falloff runs outward from it */
+vec3 vignette(vec3 color, vec2 uv)
+{
+    float radius = length(uv * 2.0 - 1.0);
+    float factor = smoothstep(0.0, 1.0, (radius - Parameters[0]) / max(Parameters[1], 0.0001));
+    vec3 tint = vec3(Parameters[2], Parameters[3], Parameters[4]);
+
+    return toSRGB(mix(toLinear(color), toLinear(tint), factor));
+}
+
 vec3 shiftHue(vec3 color, float degrees)
 {
     float high = max(color.r, max(color.g, color.b));
@@ -258,6 +268,10 @@ void main()
     else if (FilterType == 8)
     {
         color = colorize(color, colorRamp(texCoord));
+    }
+    else if (FilterType == 10)
+    {
+        color = vignette(color, texCoord);
     }
 
     vec3 result = mix(source.rgb, color, Strength);
