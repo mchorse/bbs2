@@ -14,7 +14,8 @@ public enum ColorFilterType
     CHROMATIC_ABERRATION("chromatic_aberration", 7, new Parameter("amount", 0F), new Parameter("falloff", 1F)),
     COLORIZE("colorize", 8, Parameter.color("color", 0xe0a060), Parameter.color("second_color", 0xe0a060), new Parameter("rotation", 0F)),
     BLOOM("bloom", 9, new Parameter("intensity", 0F), new Parameter("threshold", 0.8F), new Parameter("radius", 0.7F)),
-    VIGNETTE("vignette", 10, new Parameter("size", 0.75F), new Parameter("falloff", 1F), Parameter.color("color", 0x000000));
+    VIGNETTE("vignette", 10, new Parameter("size", 0.75F), new Parameter("falloff", 1F), Parameter.color("color", 0x000000)),
+    PIXELIZE("pixelize", 11, new Parameter("resolution", 1F));
 
     /** Must match the size of the {@code Parameters} uniform in film_color.json and film_color.fsh */
     public static final int SLOTS = 8;
