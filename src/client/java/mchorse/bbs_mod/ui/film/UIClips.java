@@ -48,11 +48,13 @@ import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.presets.PresetManager;
 import org.joml.Vector3i;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -109,6 +111,14 @@ public class UIClips extends UIElement
     private List<Clip> otherClips = Collections.emptyList();
     private Set<Integer> snappingPoints = new HashSet<>();
     private List<Vector3i> grabbedData = new ArrayList<>();
+
+    /* Scaling */
+    private boolean scaling;
+    private int scalingAnchor;
+    private double scalingTick;
+    private float scaleFactor = 1F;
+    private List<Clip> scaledClips = Collections.emptyList();
+    private List<Vector3i> scaledData = new ArrayList<>();
 
     private UICopyPasteController copyPasteController;
 
@@ -183,7 +193,7 @@ public class UIClips extends UIElement
             this.addReplayLinkActions(menu);
         });
 
-        Supplier<Boolean> canUseKeybinds = () -> this.delegate.canUseKeybinds();
+        Supplier<Boolean> canUseKeybinds = () -> !this.scaling && this.delegate.canUseKeybinds();
         Supplier<Boolean> canUseKeybindsSelected = () -> this.delegate.getClip() != null && canUseKeybinds.get();
 
         this.keys().register(Keys.KEYFRAMES_MAXIMIZE, this::resetView).category(KEYS_CATEGORY);
@@ -215,6 +225,7 @@ public class UIClips extends UIElement
             }
         }).category(KEYS_CATEGORY).active(canUseKeybinds);
         this.keys().register(Keys.CLIP_CUT, this::cut).category(KEYS_CATEGORY).active(canUseKeybinds);
+        this.keys().register(Keys.CLIP_SCALE_TIME, this::scaleTime).inside().category(KEYS_CATEGORY).active(() -> this.scaling || canUseKeybindsSelected.get());
         this.keys().register(Keys.CLIP_SHIFT, this::shiftToCursor).category(KEYS_CATEGORY).active(canUseKeybinds);
         this.keys().register(Keys.CLIP_DURATION, this::shiftDurationToCursor).strict().category(KEYS_CATEGORY).active(canUseKeybinds);
         this.keys().register(Keys.DELETE, this::removeSelected).label(UIKeys.CAMERA_TIMELINE_CONTEXT_REMOVE_CLIPS).category(KEYS_CATEGORY).active(canUseKeybinds);
@@ -705,6 +716,98 @@ public class UIClips extends UIElement
         this.delegate.fillData();
     }
 
+    private void scaleTime()
+    {
+        if (this.scaling)
+        {
+            this.scaling = false;
+
+            return;
+        }
+
+        List<Clip> clips = this.getClipsFromSelection();
+
+        if (clips.isEmpty())
+        {
+            return;
+        }
+
+        this.scaling = true;
+        this.scaleFactor = 1F;
+        this.scaledClips = clips;
+        this.scaledData.clear();
+        this.scalingAnchor = Integer.MAX_VALUE;
+        this.scalingTick = this.scale.from(this.getContext().mouseX);
+
+        for (Clip clip : clips)
+        {
+            this.scaledData.add(new Vector3i(clip.tick.get(), clip.layer.get(), clip.duration.get()));
+            this.scalingAnchor = Math.min(this.scalingAnchor, clip.tick.get());
+        }
+    }
+
+    private void cancelScaling()
+    {
+        this.scaling = false;
+
+        for (int i = 0; i < this.scaledClips.size(); i++)
+        {
+            Clip clip = this.scaledClips.get(i);
+            Vector3i data = this.scaledData.get(i);
+
+            clip.tick.set(data.x());
+            clip.duration.set(data.z());
+        }
+
+        this.delegate.fillData();
+    }
+
+    private void applyScaling(int mouseX)
+    {
+        double span = this.scalingTick - this.scalingAnchor;
+
+        if (Math.abs(span) < 0.0001D)
+        {
+            return;
+        }
+
+        float ratio = (float) Math.max(0D, (this.scale.from(mouseX) - this.scalingAnchor) / span);
+
+        if (ratio == this.scaleFactor)
+        {
+            return;
+        }
+
+        this.scaleFactor = ratio;
+
+        for (int i = 0; i < this.scaledClips.size(); i++)
+        {
+            Clip clip = this.scaledClips.get(i);
+            Vector3i data = this.scaledData.get(i);
+            int start = this.scalingAnchor + Math.round((data.x() - this.scalingAnchor) * ratio);
+            int end = this.scalingAnchor + Math.round((data.x() + data.z() - this.scalingAnchor) * ratio);
+
+            clip.tick.set(start);
+            clip.duration.set(Math.max(1, end - start));
+        }
+
+        this.delegate.fillData();
+    }
+
+    private int getScaledSpan()
+    {
+        int min = Integer.MAX_VALUE;
+        int max = Integer.MIN_VALUE;
+
+        for (Clip clip : this.scaledClips)
+        {
+            min = Math.min(min, clip.tick.get());
+            max = Math.max(max, clip.tick.get() + clip.duration.get());
+        }
+
+        return max - min;
+    }
+
     /**
      * Remove currently selected camera clip(s) from the camera work.
      */
@@ -989,6 +1092,7 @@ public class UIClips extends UIElement
     {
         this.clips = clips;
         this.addPreview = null;
+        this.scaling = false;
 
         this.centerScrollOnRender = true;
         this.clearSelection();
@@ -1158,6 +1262,13 @@ public class UIClips extends UIElement
     @Override
     protected boolean subMouseClicked(UIContext context)
     {
+        if (this.scaling)
+        {
+            this.scaling = false;
+
+            return true;
+        }
+
         if (this.markers.mouseClicked(context))
         {
             return true;
@@ -1442,6 +1553,13 @@ public class UIClips extends UIElement
     @Override
     protected boolean subKeyPressed(UIContext context)
     {
+        if (this.scaling && context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+        {
+            this.cancelScaling();
+
+            return true;
+        }
+
         return super.subKeyPressed(context);
     }
 
@@ -1470,7 +1588,11 @@ public class UIClips extends UIElement
 
     private void handleInput(int mouseX, int mouseY)
     {
-        if (this.scrubbing)
+        if (this.scaling)
+        {
+            this.applyScaling(mouseX);
+        }
+        else if (this.scrubbing)
         {
             this.delegate.setCursor(this.getScrubTick(mouseX));
         }
@@ -1908,6 +2030,13 @@ public class UIClips extends UIElement
         this.vertical.renderScrollbar(batcher);
 
         batcher.unclip(context);
+
+        if (this.scaling)
+        {
+            String card = String.format(Locale.ENGLISH, "x%.2f, %s", this.scaleFactor, TimeUtils.formatTime(this.getScaledSpan()));
+
+            batcher.textCard(card,context.mouseX + 12, context.mouseY + 12, Colors.WHITE, Colors.A50);
+        }
     }
 
     private Area getClipArea(Clip clip, Area area, int h)
