@@ -90,6 +90,7 @@ public class BBSSettings
 	public static ValueFloat scrollingSensitivity;
 	public static ValueFloat scrollingSensitivityHorizontal;
 	public static ValueBoolean scrollingSmoothness;
+	public static ValueFloat scrollingSmoothnessIntensity;
 	public static ValueBoolean scrollingDisableSmoothnessInEditors;
 
 	public static ValueBoolean multiskinMultiThreaded;
@@ -178,6 +179,14 @@ public class BBSSettings
 	public static int getDefaultDuration()
 	{
 		return duration == null ? 30 : duration.get();
+	}
+
+	/**
+	 * Shared strength of smooth scrolling and timeline zoom. Zero means immediate movement.
+	 */
+	public static float getScrollSmoothingIntensity()
+	{
+		return scrollingSmoothness.get() ? scrollingSmoothnessIntensity.get() : 0F;
 	}
 
 	public static float getFov()
@@ -303,6 +312,7 @@ public class BBSSettings
 		scrollingSensitivity = builder.getFloat("sensitivity", 1F, 0F, 10F);
 		scrollingSensitivityHorizontal = builder.getFloat("sensitivity_horizontal", 1F, 0F, 10F);
 		scrollingSmoothness = builder.getBoolean("smoothness", true);
+		scrollingSmoothnessIntensity = builder.getFloat("smoothness_intensity", 0.75F, 0F, 2F);
 		scrollingDisableSmoothnessInEditors = builder.getBoolean("disable_smoothness_in_editors", false);
 
 		builder.category("multiskin", Icons.USER);

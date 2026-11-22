@@ -100,6 +100,18 @@ public interface IUIKeyframeGraph
 
     public void resetView();
 
+    /**
+     * Advance the smooth zoom of the graph's own axes.
+     */
+    public default void updateZoom()
+    {}
+
+    /**
+     * Stop the smooth zoom of the graph's own axes.
+     */
+    public default void stopZoom()
+    {}
+
     public UIKeyframeSheet getLastSheet();
 
     public List<UIKeyframeSheet> getSheets();

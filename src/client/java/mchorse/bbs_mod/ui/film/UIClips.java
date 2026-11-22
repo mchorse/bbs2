@@ -86,6 +86,7 @@ public class UIClips extends UIElement
     private boolean grabbing;
     private boolean scrubbing;
     private boolean scrolling;
+    private boolean zoomScrolling;
     private int lastX;
     private int lastY;
     private int initialX;
@@ -1263,6 +1264,12 @@ public class UIClips extends UIElement
     @Override
     protected boolean subMouseClicked(UIContext context)
     {
+        if (this.area.isInside(context))
+        {
+            /* A click must hit what is displayed, not a view that is still zooming */
+            this.scale.stopZoom();
+        }
+
         if (this.scaling)
         {
             this.scaling = false;
@@ -1442,6 +1449,7 @@ public class UIClips extends UIElement
         else
         {
             this.scrolling = true;
+            this.zoomScrolling = ctrl;
             this.setMouse(mouseX, mouseY);
 
             return true;
@@ -1471,13 +1479,13 @@ public class UIClips extends UIElement
                     this.layerHeight = MathUtils.clamp(this.layerHeight + step, LAYER_HEIGHT_MIN, LAYER_HEIGHT_MAX);
                 }
             }
-            else if (Window.isShiftPressed())
+            else if (Window.isShiftPressed() && !Window.isCtrlPressed())
             {
                 this.vertical.mouseScroll(context);
             }
             else if (context.mouseWheel != 0D)
             {
-                this.scale.zoomAnchor(Scale.getAnchorX(context, this.area), Math.copySign(this.scale.getZoomFactor(), context.mouseWheel));
+                this.scale.animateZoom(Scale.getAnchorX(context, this.area), context.mouseWheel, Scale.getWheelZoomSpeed());
             }
 
             return true;
@@ -1543,6 +1551,7 @@ public class UIClips extends UIElement
         this.selecting = false;
         this.scrubbing = false;
         this.scrolling = false;
+        this.zoomScrolling = false;
         this.selectingLoop = -1;
 
         this.grabbedClips = Collections.emptyList();
@@ -1569,6 +1578,15 @@ public class UIClips extends UIElement
     @Override
     public void render(UIContext context)
     {
+        if (this.grabbing || this.scrubbing || this.scrolling || this.selecting || this.scaling || this.selectingLoop >= 0 || this.markers.isDragging())
+        {
+            this.scale.stopZoom();
+        }
+        else
+        {
+            this.scale.updateZoom();
+        }
+
         this.updateScrollSize();
 
         if (this.centerScrollOnRender)
@@ -1913,9 +1931,17 @@ public class UIClips extends UIElement
     {
         if (this.scrolling)
         {
-            this.scale.setShift(this.scale.getShift() - (mouseX - this.lastX) / this.scale.getZoom());
-            this.vertical.scrollBy(this.lastY - mouseY);
-            this.vertical.clamp();
+            if (this.zoomScrolling)
+            {
+                /* Ctrl + middle drag zooms the time around the press point, right zooms in */
+                this.scale.zoomByDrag(this.initialX, mouseX - this.lastX);
+            }
+            else
+            {
+                this.scale.setShift(this.scale.getShift() - (mouseX - this.lastX) / this.scale.getZoom());
+                this.vertical.scrollBy(this.lastY - mouseY);
+                this.vertical.clamp();
+            }
 
             this.lastX = mouseX;
             this.lastY = mouseY;
