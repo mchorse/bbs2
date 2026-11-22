@@ -241,6 +241,7 @@ public class BBSRendering
     {
         ClientLifecycleEvents.CLIENT_STOPPING.register((client) -> closePostProcessing());
         WorldRenderEvents.START.register(BBSRendering::captureProjection);
+        WorldRenderEvents.LAST.register(BaseFilmController::renderLate);
 
         iris = FabricLoader.getInstance().isModLoaded("iris");
         sodium = FabricLoader.getInstance().isModLoaded("sodium");
