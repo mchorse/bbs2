@@ -100,6 +100,7 @@ public class UIClips extends UIElement
     /* Selection */
     private boolean selecting;
     private List<Integer> selection = new ArrayList<>();
+    private List<Integer> selectionBase = new ArrayList<>();
 
     private Vector3i addPreview;
     private int layers;
@@ -1385,6 +1386,7 @@ public class UIClips extends UIElement
         if (shift)
         {
             this.selecting = true;
+            this.selectionBase = new ArrayList<>(this.selection);
 
             this.setMouse(mouseX, mouseY);
 
@@ -1533,6 +1535,7 @@ public class UIClips extends UIElement
         if (this.selecting)
         {
             this.pickLastSelectedClip();
+            this.selectionBase.clear();
         }
 
         this.grabMode = 0;
@@ -1887,7 +1890,8 @@ public class UIClips extends UIElement
 
     private void captureSelection(Area area)
     {
-        this.clearSelection();
+        /* The box runs every frame, so start from the selection that existed before the drag */
+        this.setSelection(this.selectionBase);
 
         for (Clip clip : this.clips.get())
         {
