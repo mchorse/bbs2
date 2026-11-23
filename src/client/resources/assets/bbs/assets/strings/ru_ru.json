@@ -272,6 +272,8 @@
 	"bbs.config.video.height-comment": "Высота экспортируемого видео в пикселях",
 	"bbs.config.video.held_frames": "Задержка кадров",
 	"bbs.config.video.held_frames-comment": "Увеличьте, если вам нужно исправить артефакты аккумулятивных шейдеров (по типу трассировки лучей или путей)",
+	"bbs.config.video.shutter": "Затвор",
+	"bbs.config.video.shutter-comment": "Часть кадра видео (в градусах), на которую распределяются удерживаемые кадры для размытия движения",
 	"bbs.config.video.limit_frame_rate": "Ограничить частоту кадров",
 	"bbs.config.video.limit_frame_rate-comment": "Запись тормозится так, чтобы не рендерить быстрее указанной выше частоты кадров в реальном времени",
 	"bbs.config.video.log": "Лог кодировщика",

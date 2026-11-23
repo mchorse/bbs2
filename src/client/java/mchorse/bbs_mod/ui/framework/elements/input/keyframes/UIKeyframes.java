@@ -485,7 +485,7 @@ public class UIKeyframes extends UIElement
     {
         UIKeyframeSheet sheet = this.currentGraph.getSheet(keyframe);
 
-        if (sheet == null || !KeyframeValueEditors.has(sheet.channel.getFactory()))
+        if (sheet == null || !KeyframeValueEditors.has(sheet))
         {
             return;
         }

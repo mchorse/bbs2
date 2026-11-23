@@ -272,6 +272,8 @@
 	"bbs.config.video.height-comment": "Height of the exported video in pixels",
 	"bbs.config.video.held_frames": "Held frames",
 	"bbs.config.video.held_frames-comment": "Increase if you need to stabilize picture of accumulative shaders (like ray-tracing or path-tracing)",
+	"bbs.config.video.shutter": "Shutter",
+	"bbs.config.video.shutter-comment": "Part of a video frame (in degrees) that held frames spread over to make motion blur",
 	"bbs.config.video.limit_frame_rate": "Limit frame rate",
 	"bbs.config.video.limit_frame_rate-comment": "Recording is throttled so it never renders faster than the frame rate above in real time",
 	"bbs.config.video.log": "Encoder log",
