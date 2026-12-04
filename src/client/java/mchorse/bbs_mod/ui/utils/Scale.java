@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.ui.utils;
 
+import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
@@ -9,6 +11,14 @@ import mchorse.bbs_mod.utils.interps.Lerps;
  */
 public class Scale
 {
+    private static final long ZOOM_DURATION_NS = 130_000_000L;
+
+    /** Zoom ratio of one smooth wheel step. It is the same at every zoom level, so all axes zoom evenly */
+    private static final double WHEEL_ZOOM_RATIO = 1.1D;
+
+    /** How much a Ctrl + middle drag zooms per pixel: about 2.7 times per 100 pixels */
+    private static final double DRAG_ZOOM_RATE = 0.01D;
+
     protected double shift = 0;
     protected double zoom = 1;
     protected int mult = 1;
@@ -21,6 +31,25 @@ public class Scale
     protected boolean lockViewport;
     protected double lockMin;
     protected double lockMax;
+
+    /* Smooth wheel zoom */
+    private boolean zoomAnimating;
+    private long zoomStarted;
+    private long zoomDuration;
+    private double zoomStart;
+    private double zoomTarget;
+    private float zoomAnchor;
+    private double zoomDirection;
+    private int zoomAreaPosition;
+    private int zoomAreaSize;
+
+    /**
+     * Zoom speed of one wheel step: Ctrl + Shift zooms three times faster.
+     */
+    public static double getWheelZoomSpeed()
+    {
+        return Window.isShiftPressed() && Window.isCtrlPressed() ? 3D : 1D;
+    }
 
     public static float getAnchorX(UIContext context, Area area)
     {
@@ -48,6 +77,7 @@ public class Scale
 
     public Scale inverse()
     {
+        this.stopZoom();
         this.inverse = true;
 
         return this;
@@ -55,6 +85,7 @@ public class Scale
 
     public void copy(Scale scale)
     {
+        this.stopZoom();
         this.shift = scale.shift;
         this.zoom = scale.zoom;
         this.mult = scale.mult;
@@ -71,11 +102,13 @@ public class Scale
 
     public void anchor(float anchor)
     {
+        this.stopZoom();
         this.anchor = anchor;
     }
 
     public void lock(double min, double max)
     {
+        this.stopZoom();
         this.lockViewport = true;
         this.lockMin = Math.min(min, max);
         this.lockMax = Math.max(min, max);
@@ -83,6 +116,7 @@ public class Scale
 
     public void unlock()
     {
+        this.stopZoom();
         this.lockViewport = false;
     }
 
@@ -125,6 +159,8 @@ public class Scale
 
     public void setShift(double shift)
     {
+        this.stopZoom();
+
         if (this.lockViewport)
         {
             double distance = this.getMaxValue() - this.getMinValue();
@@ -167,6 +203,8 @@ public class Scale
 
     public void setZoom(double zoom)
     {
+        this.stopZoom();
+
         if (this.lockViewport)
         {
             this.zoom = zoom;
@@ -272,6 +310,8 @@ public class Scale
 
     public void viewOffset(double min, double max, double length, double offset)
     {
+        this.stopZoom();
+
         if (length <= 0)
         {
             return;
@@ -299,6 +339,7 @@ public class Scale
 
     public void shift(double min, double max)
     {
+        this.stopZoom();
         this.shift = Lerps.lerp(min, max, this.inverse ? 1 - this.anchor : this.anchor);
     }
 
@@ -345,6 +386,8 @@ public class Scale
 
     public void zoomAnchor(float newAnchor, double amount, double min, double max)
     {
+        this.stopZoom();
+
         if (this.area != null)
         {
             if (this.inverse)
@@ -369,6 +412,104 @@ public class Scale
 
         this.shift -= diff;
         this.anchor = 0F;
+    }
+
+    /**
+     * Queue a smooth wheel zoom step that keeps the value under the anchor in place.
+     * Steps in the same direction add up. A step in the other direction starts at once
+     * from the displayed zoom.
+     */
+    public void animateZoom(float anchor, double wheel)
+    {
+        this.animateZoom(anchor, wheel, 1D);
+    }
+
+    public void animateZoom(float anchor, double wheel, double speed)
+    {
+        if (wheel == 0 || this.area == null || this.direction.getSide(this.area) <= 0)
+        {
+            return;
+        }
+
+        double direction = Math.signum(wheel);
+        double base = this.zoomAnimating && this.zoomDirection == direction && this.hasZoomArea() ? this.zoomTarget : this.getZoom();
+
+        this.zoomStart = this.getZoom();
+        this.zoomTarget = MathUtils.clamp(base * Math.pow(WHEEL_ZOOM_RATIO, direction * speed), 0.01D, 1000D);
+        this.zoomAnchor = anchor;
+        this.zoomDirection = direction;
+        this.zoomStarted = System.nanoTime();
+        this.zoomAreaPosition = this.direction.getPosition(this.area, 0F);
+        this.zoomAreaSize = this.direction.getSide(this.area);
+        this.zoomDuration = (long) (ZOOM_DURATION_NS * (double) BBSSettings.getScrollSmoothingIntensity());
+
+        if (this.zoomDuration <= 0L)
+        {
+            this.zoomAnchor(anchor, this.zoomTarget - this.getZoom());
+
+            return;
+        }
+
+        this.zoomAnimating = this.zoomStart > 0 && this.zoomTarget != this.zoomStart;
+    }
+
+    /**
+     * Advance the smooth zoom. Call it once per frame, before rendering and hit testing.
+     */
+    public void updateZoom()
+    {
+        if (!this.zoomAnimating)
+        {
+            return;
+        }
+
+        if (!this.hasZoomArea())
+        {
+            this.stopZoom();
+
+            return;
+        }
+
+        double progress = MathUtils.clamp((System.nanoTime() - this.zoomStarted) / (double) this.zoomDuration, 0D, 1D);
+        double eased = 1D - Math.pow(1D - progress, 3D);
+        double zoom = progress == 1D ? this.zoomTarget : Math.exp(Math.log(this.zoomStart) + (Math.log(this.zoomTarget) - Math.log(this.zoomStart)) * eased);
+
+        this.zoomAnchor(this.zoomAnchor, zoom - this.getZoom());
+
+        /* zoomAnchor() stops the animation, so it must be restored after */
+        this.zoomAnimating = progress < 1D;
+    }
+
+    /**
+     * Stop the smooth zoom at the displayed zoom.
+     */
+    public void stopZoom()
+    {
+        this.zoomAnimating = false;
+    }
+
+    /**
+     * Zoom by a drag of the given pixels (positive zooms in), and keep the value
+     * under the pressed position in place.
+     */
+    public void zoomByDrag(int pressed, double pixels)
+    {
+        int side = this.area == null ? 0 : this.direction.getSide(this.area);
+
+        if (pixels == 0 || side <= 0)
+        {
+            return;
+        }
+
+        float anchor = (pressed - this.direction.getPosition(this.area, 0F)) / (float) side;
+        double zoom = this.getZoom();
+
+        this.zoomAnchor(anchor, zoom * Math.exp(pixels * DRAG_ZOOM_RATE) - zoom);
+    }
+
+    private boolean hasZoomArea()
+    {
+        return this.area != null && this.direction.getPosition(this.area, 0F) == this.zoomAreaPosition && this.direction.getSide(this.area) == this.zoomAreaSize;
     }
 
     public double getZoomFactor()

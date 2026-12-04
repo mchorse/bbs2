@@ -29,6 +29,7 @@ import mchorse.bbs_mod.client.renderer.entity.GunProjectileEntityRenderer;
 import mchorse.bbs_mod.client.renderer.item.GunItemRenderer;
 import mchorse.bbs_mod.client.renderer.item.ModelBlockItemRenderer;
 import mchorse.bbs_mod.cubic.model.ModelManager;
+import mchorse.bbs_mod.events.BBSAddonMod;
 import mchorse.bbs_mod.events.register.RegisterClientSettingsEvent;
 import mchorse.bbs_mod.events.register.RegisterL10nEvent;
 import mchorse.bbs_mod.film.BaseFilmController;
@@ -97,6 +98,7 @@ import mchorse.bbs_mod.graphics.BBSNativeDraw;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import mchorse.bbs_mod.client.BBSWorldRendering;
 import net.fabricmc.fabric.impl.client.rendering.BlockEntityRendererRegistryImpl;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -445,6 +447,10 @@ public class BBSModClient implements ClientModInitializer
         });
 
         AssetProvider provider = BBSMod.getProvider();
+
+        FabricLoader.getInstance()
+            .getEntrypointContainers("bbs-client-addon", BBSAddonMod.class)
+            .forEach((container) -> BBSMod.events.register(container.getEntrypoint()));
 
         textures = new TextureManager(provider);
         framebuffers = new FramebufferManager();

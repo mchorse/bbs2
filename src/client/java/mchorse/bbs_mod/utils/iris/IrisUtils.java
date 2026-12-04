@@ -25,7 +25,11 @@ import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.irisshaders.iris.shadows.ShadowRenderer;
 import net.irisshaders.iris.shaderpack.LanguageMap;
 import net.irisshaders.iris.shaderpack.ShaderPack;
+import net.irisshaders.iris.shaderpack.option.MergedBooleanOption;
+import net.irisshaders.iris.shaderpack.option.MergedStringOption;
+import net.irisshaders.iris.shaderpack.option.OptionSet;
 import net.irisshaders.iris.shaderpack.option.ProfileSet;
+import net.irisshaders.iris.shaderpack.option.ShaderPackOptions;
 import net.irisshaders.iris.shaderpack.option.menu.OptionMenuBooleanOptionElement;
 import net.irisshaders.iris.shaderpack.option.menu.OptionMenuContainer;
 import net.irisshaders.iris.shaderpack.option.menu.OptionMenuElement;
@@ -34,6 +38,7 @@ import net.irisshaders.iris.shaderpack.option.menu.OptionMenuLinkElement;
 import net.irisshaders.iris.shaderpack.option.menu.OptionMenuOptionElement;
 import net.irisshaders.iris.shaderpack.option.menu.OptionMenuProfileElement;
 import net.irisshaders.iris.shaderpack.option.menu.OptionMenuStringOptionElement;
+import net.irisshaders.iris.shaderpack.option.values.MutableOptionValues;
 import net.irisshaders.iris.shaderpack.option.values.OptionValues;
 import net.irisshaders.iris.shaderpack.properties.ShaderProperties;
 import net.irisshaders.iris.pbr.TextureTracker;
@@ -47,6 +52,10 @@ import net.irisshaders.iris.vertices.NormalHelper;
 import net.irisshaders.iris.vertices.views.TriView;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -55,6 +64,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.Set;
 import java.util.WeakHashMap;
 
@@ -300,6 +310,161 @@ public class IrisUtils
         }
 
         return ShaderMenu.Cell.empty();
+    }
+
+    /* Shader pack options */
+
+    /** The loaded pack's applied option values, switches as "true"/"false"; empty without a pack */
+    public static Map<String, String> getAppliedOptions()
+    {
+        Optional<ShaderPack> pack = Iris.getCurrentPack();
+        Map<String, String> values = new HashMap<>();
+
+        if (pack.isEmpty())
+        {
+            return values;
+        }
+
+        OptionSet options = pack.get().getShaderPackOptions().getOptionSet();
+        OptionValues applied = pack.get().getShaderPackOptions().getOptionValues();
+
+        for (String optionId : options.getBooleanOptions().keySet())
+        {
+            values.put(optionId, Boolean.toString(applied.getBooleanValueOrDefault(optionId)));
+        }
+
+        for (String optionId : options.getStringOptions().keySet())
+        {
+            values.put(optionId, applied.getStringValueOrDefault(optionId));
+        }
+
+        return values;
+    }
+
+    /** The values an option of the loaded pack allows, empty when there's no such option */
+    public static List<String> getAllowedValues(String optionId)
+    {
+        Optional<ShaderPack> pack = Iris.getCurrentPack();
+
+        if (pack.isEmpty())
+        {
+            return Collections.emptyList();
+        }
+
+        OptionSet options = pack.get().getShaderPackOptions().getOptionSet();
+
+        if (options.getBooleanOptions().containsKey(optionId))
+        {
+            return List.of("false", "true");
+        }
+
+        MergedStringOption option = options.getStringOptions().get(optionId);
+
+        return option == null ? Collections.emptyList() : new ArrayList<>(option.getOption().getAllowedValues());
+    }
+
+    /** The loaded pack's profiles: each one's name and the option values it sets */
+    public static Map<String, Map<String, String>> getProfiles()
+    {
+        Optional<ShaderPack> pack = Iris.getCurrentPack();
+        Map<String, Map<String, String>> profiles = new LinkedHashMap<>();
+
+        if (pack.isPresent())
+        {
+            pack.get().getMenuContainer().getProfiles().forEach((name, profile) -> profiles.put(name, new LinkedHashMap<>(profile.optionValues)));
+        }
+
+        return profiles;
+    }
+
+    /**
+     * Set options the pack turned into uniforms (see {@link ShaderCurves}) without a reload: the
+     * uniforms take the values at once, the loaded pack takes them as applied, and its settings
+     * file has them for the next load.
+     */
+    public static void setOptionsLive(Map<String, String> values) throws IOException
+    {
+        Optional<ShaderPack> pack = Iris.getCurrentPack();
+
+        if (pack.isEmpty())
+        {
+            return;
+        }
+
+        ShaderPackOptions options = pack.get().getShaderPackOptions();
+
+        values.forEach(ShaderCurves::setDefault);
+
+        if (options.getOptionValues() instanceof MutableOptionValues applied)
+        {
+            applied.addAll(values);
+        }
+
+        saveOptions(options.getOptionSet(), values);
+    }
+
+    /** Set the options and reload the pack to apply them */
+    public static void applyOptions(Map<String, String> values) throws IOException
+    {
+        Iris.getShaderPackOptionQueue().putAll(values);
+        Iris.reload();
+    }
+
+    /**
+     * Write options' values into the pack's settings file the way Iris does after a load (a
+     * value equal to the default is left out). Iris writes it only when it loads a pack, so a
+     * value set without a reload would otherwise be gone with the game.
+     */
+    private static void saveOptions(OptionSet options, Map<String, String> values) throws IOException
+    {
+        Path path = Iris.getShaderpacksDirectory().resolve(Iris.getCurrentPackName() + ".txt");
+        Properties properties = new Properties();
+
+        if (Files.exists(path))
+        {
+            try (InputStream in = Files.newInputStream(path))
+            {
+                properties.load(in);
+            }
+        }
+
+        for (Map.Entry<String, String> entry : values.entrySet())
+        {
+            if (entry.getValue().equals(getDefaultOption(options, entry.getKey())))
+            {
+                properties.remove(entry.getKey());
+            }
+            else
+            {
+                properties.setProperty(entry.getKey(), entry.getValue());
+            }
+        }
+
+        if (properties.isEmpty())
+        {
+            Files.deleteIfExists(path);
+
+            return;
+        }
+
+        try (OutputStream out = Files.newOutputStream(path))
+        {
+            properties.store(out, null);
+        }
+    }
+
+    private static String getDefaultOption(OptionSet options, String optionId)
+    {
+        MergedBooleanOption booleanOption = options.getBooleanOptions().get(optionId);
+
+        if (booleanOption != null)
+        {
+            return Boolean.toString(booleanOption.getOption().getDefaultValue());
+        }
+
+        MergedStringOption stringOption = options.getStringOptions().get(optionId);
+
+        return stringOption == null ? null : stringOption.getOption().getDefaultValue();
     }
 
     public static void setup()

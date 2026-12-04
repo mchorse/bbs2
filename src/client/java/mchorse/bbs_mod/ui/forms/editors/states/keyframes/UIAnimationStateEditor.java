@@ -17,6 +17,7 @@ import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.film.replays.TimelineSection;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditorUtils;
 import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
@@ -200,8 +201,8 @@ public class UIAnimationStateEditor extends UIElement
         this.keyframeEditor.view.duration(() -> this.state.duration.get());
         this.keyframeEditor.view.context((menu) -> menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).order(-2));
 
-        this.addGroup(UIReplaysEditor.TimelineSection.POSE.label, UIReplaysEditor.TimelineSection.POSE.color, "state_timeline_pose", poseSheets);
-        this.addGroup(UIReplaysEditor.TimelineSection.FORM.label, UIReplaysEditor.TimelineSection.FORM.color, "state_timeline_form", formSheets);
+        this.addGroup(TimelineSection.POSE.label, TimelineSection.POSE.color, "state_timeline_pose", poseSheets);
+        this.addGroup(TimelineSection.FORM.label, TimelineSection.FORM.color, "state_timeline_form", formSheets);
 
         this.add(this.keyframeEditor);
         this.resize();

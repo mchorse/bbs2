@@ -86,11 +86,6 @@ public class Wave
         throw new IllegalStateException("Current WAV file has unusual configuration... channels: " + this.numChannels + ", BPS: " + bytes);
     }
 
-    public int getScanRegion(float pixelsPerSecond)
-    {
-        return (int) (this.sampleRate / pixelsPerSecond) * this.getBytesPerSample() * this.numChannels;
-    }
-
     public Wave convertTo16()
     {
         int bytes = this.getBytesPerSample();

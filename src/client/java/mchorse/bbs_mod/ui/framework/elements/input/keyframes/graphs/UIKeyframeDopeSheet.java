@@ -17,7 +17,6 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.IKeyframeSha
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.KeyframeShapeRenderers;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.Area;
-import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.Scroll;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
@@ -897,7 +896,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
             this.keyframes.getXAxis().setShift(this.keyframes.getXAxis().getShift() - offsetX);
         }
-        else if (Window.isShiftPressed())
+        else if (Window.isShiftPressed() && !Window.isCtrlPressed())
         {
             this.dopeSheet.mouseScroll(context);
         }
@@ -915,7 +914,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         }
         else if (context.mouseWheel != 0D)
         {
-            this.keyframes.getXAxis().zoomAnchor(Scale.getAnchorX(context, this.keyframes.graphArea), Math.copySign(this.keyframes.getXAxis().getZoomFactor(), context.mouseWheel));
+            this.keyframes.zoomTimeAt(context, context.mouseWheel);
         }
     }
 
@@ -937,12 +936,12 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         if (this.keyframes.isNavigating())
         {
-            int mouseX = context.mouseX;
-            int mouseY = context.mouseY;
-            double offset = (mouseX - lastX) / this.keyframes.getXAxis().getZoom();
+            this.keyframes.navigateTime(context.mouseX - lastX);
 
-            this.keyframes.getXAxis().setShift(this.keyframes.getXAxis().getShift() - offset);
-            this.dopeSheet.scrollBy(-(mouseY - lastY));
+            if (!this.keyframes.isZoomNavigating())
+            {
+                this.dopeSheet.scrollBy(-(context.mouseY - lastY));
+            }
         }
     }
 

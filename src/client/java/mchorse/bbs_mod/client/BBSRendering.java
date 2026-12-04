@@ -75,7 +75,11 @@ public class BBSRendering
      */
     public static final Set<ModelBlockEntity> capturedModelBlocks = new HashSet<>();
 
+    /** The world moved on to a new video frame: the first of its held renders */
     public static boolean canRender;
+
+    /** The last of a video frame's held renders, the one the recording takes */
+    public static boolean canRecord;
 
     public static boolean renderingWorld;
     public static int lastAction;
@@ -94,6 +98,8 @@ public class BBSRendering
 
     private static Texture texture;
     private static Runnable pendingExportResolutionAction;
+    private static int pendingExportFrames;
+    private static volatile boolean holdingExportFrame;
     private static List<UIClipDataRenderer.Layer> layers = List.of();
     private static boolean frameCustom;
     private static boolean targetsActive;
@@ -220,6 +226,13 @@ public class BBSRendering
 
     public static void setCustomSize(boolean customSize, int w, int h)
     {
+        if (!customSize)
+        {
+            pendingExportResolutionAction = null;
+            pendingExportFrames = 0;
+            holdingExportFrame = false;
+        }
+
         int newWidth = !customSize ? 0 : w;
         int newHeight = !customSize ? 0 : h;
 
@@ -498,7 +511,7 @@ public class BBSRendering
             Framebuffer.blitOpaque(target.getColorTextureView(), capture.getTextureView(), FilterMode.LINEAR);
         }
 
-        if (BBSModClient.getVideoRecorder().isRecording() && canRender)
+        if (BBSModClient.getVideoRecorder().isRecording() && canRecord)
         {
             BBSModClient.getVideoRecorder().recordFrame();
         }
@@ -513,11 +526,12 @@ public class BBSRendering
             Framebuffer.blit(world, target.getColorTextureView(), FilterMode.LINEAR);
         }
 
-        if (pendingExportResolutionAction != null)
+        if (pendingExportResolutionAction != null && --pendingExportFrames <= 0)
         {
             Runnable action = pendingExportResolutionAction;
 
             pendingExportResolutionAction = null;
+            holdingExportFrame = false;
             mc.execute(action);
         }
     }
@@ -525,6 +539,41 @@ public class BBSRendering
     public static void scheduleAfterNextExportFrame(Runnable action)
     {
         pendingExportResolutionAction = action;
+        pendingExportFrames = 1;
+        holdingExportFrame = false;
+    }
+
+    /**
+     * Render one frozen moment the given number of times at the export size before running
+     * the action, so accumulating shaders (path tracing, TAA) can settle on a screenshot the
+     * way they do on a video's held frames. The world, the integrated server and the shader
+     * clock stand still while it's held.
+     */
+    public static void scheduleAfterHeldExportFrame(int renders, Runnable action)
+    {
+        pendingExportResolutionAction = action;
+        pendingExportFrames = renders;
+        holdingExportFrame = true;
+    }
+
+    public static boolean isHoldingExportFrame()
+    {
+        return holdingExportFrame;
+    }
+
+    /**
+     * The part of a video frame's time that passes at its given held render. Each frame is
+     * rendered "held frames" times; with no shutter they all show one moment, so the first moves
+     * time a whole frame on and the rest none. The shutter (degrees, as on a film camera) spreads
+     * them over that part of the frame instead - each repeat moves shutter/held of it, the first
+     * the rest - and a shader that accumulates the repeats averages them into motion blur.
+     */
+    public static float getHeldFrameShare(int heldFrame)
+    {
+        int heldFrames = BBSSettings.videoHeldFrames.get();
+        float step = heldFrames > 1 ? BBSSettings.videoShutter.get() / 360F / heldFrames : 0F;
+
+        return heldFrame == 0 ? 1F - step * (heldFrames - 1) : step;
     }
 
     public static void renderHud(GuiGraphicsExtractor drawContext, float tickDelta)

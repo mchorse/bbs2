@@ -39,6 +39,7 @@ public class Keys
     public static final KeyCombo CLIP_SELECT_TRACK = new KeyCombo("clip_select_track", UIKeys.CAMERA_EDITOR_KEYS_CLIPS_SELECT_TRACK, BBSInput.KEY_A, BBSInput.KEY_LEFT_CONTROL, BBSInput.KEY_LEFT_SHIFT).categoryKey("camera");
     public static final KeyCombo CLIP_SELECT_TRACK_BEFORE = new KeyCombo("clip_select_track_before", UIKeys.CAMERA_EDITOR_KEYS_CLIPS_SELECT_TRACK_BEFORE, BBSInput.KEY_COMMA, BBSInput.KEY_LEFT_CONTROL, BBSInput.KEY_LEFT_SHIFT).categoryKey("camera");
     public static final KeyCombo CLIP_SELECT_TRACK_AFTER = new KeyCombo("clip_select_track_after", UIKeys.CAMERA_EDITOR_KEYS_CLIPS_SELECT_TRACK_AFTER, BBSInput.KEY_PERIOD, BBSInput.KEY_LEFT_CONTROL, BBSInput.KEY_LEFT_SHIFT).categoryKey("camera");
+    public static final KeyCombo CLIP_SCALE_TIME = new KeyCombo("clip_scale_time", UIKeys.KEYFRAMES_KEYS_SCALE_TIME, BBSInput.KEY_V).categoryKey("camera");
     public static final KeyCombo CLIP_SHIFT = new KeyCombo("clip_shift", UIKeys.CAMERA_TIMELINE_CONTEXT_SHIFT, BBSInput.KEY_S, BBSInput.KEY_LEFT_SHIFT).categoryKey("camera");
     public static final KeyCombo CLIP_SELECT_AFTER = new KeyCombo("clip_select_after", UIKeys.CAMERA_EDITOR_KEYS_EDITOR_SELECT_AFTER, BBSInput.KEY_PERIOD, BBSInput.KEY_LEFT_CONTROL).categoryKey("camera");
     public static final KeyCombo CLIP_SELECT_BEFORE = new KeyCombo("clip_select_before", UIKeys.CAMERA_EDITOR_KEYS_EDITOR_SELECT_BEFORE, BBSInput.KEY_COMMA, BBSInput.KEY_LEFT_CONTROL).categoryKey("camera");

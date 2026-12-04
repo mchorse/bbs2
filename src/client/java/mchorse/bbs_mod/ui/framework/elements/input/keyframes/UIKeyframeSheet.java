@@ -37,6 +37,9 @@ public class UIKeyframeSheet extends UIKeyframeElement
     public int indent;
     public Supplier<Object> seed;
 
+    /** A collapsible group within its section this sheet is nested in, null for none */
+    public SubGroup subGroup;
+
     /**
      * Read-only keyframe channels from other animation layers, drawn dimmed on
      * this row as an onion-skin reference. They are never picked or edited (only
@@ -139,6 +142,13 @@ public class UIKeyframeSheet extends UIKeyframeElement
     public UIKeyframeSheet indent(int indent)
     {
         this.indent = indent;
+
+        return this;
+    }
+
+    public UIKeyframeSheet subGroup(SubGroup subGroup)
+    {
+        this.subGroup = subGroup;
 
         return this;
     }
@@ -273,4 +283,12 @@ public class UIKeyframeSheet extends UIKeyframeElement
             this.channel.remove(index);
         }
     }
+
+    /**
+     * A collapsible group of consecutive sheets within a timeline section, e.g. the
+     * sections of an addon form's panel. The id is also the key its folded state is
+     * remembered under, so it should carry the form's path.
+     */
+    public static record SubGroup(String id, IKey title, int color, boolean expanded)
+    {}
 }
