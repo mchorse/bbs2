@@ -44,12 +44,12 @@ public class UIReplayPropertiesPanel extends UIElement
     public UITrackpad shadowOffsetY;
     public UITrackpad shadowOffsetZ;
     public UITrackpad looping;
-    public UIToggle actor;
     public UIToggle fp;
     public UIToggle relative;
     public UITrackpad relativeOffsetX;
     public UITrackpad relativeOffsetY;
     public UITrackpad relativeOffsetZ;
+    public UIToggle renderLate;
     public UIToggle axesPreview;
     public UIButton pickAxesPreviewBone;
 
@@ -87,9 +87,7 @@ public class UIReplayPropertiesPanel extends UIElement
         this.shadowOffsetZ = this.offsetField((replay) -> replay.shadowOffset.z);
         this.looping = new UITrackpad((v) -> this.edit((replay) -> replay.looping.set(v.intValue())));
         this.looping.limit(0).integer().tooltip(UIKeys.FILM_REPLAY_LOOPING_TOOLTIP);
-        this.actor = new UIToggle(UIKeys.FILM_REPLAY_ACTOR, (b) -> this.edit((replay) -> replay.actor.set(b.getValue())));
-        this.actor.tooltip(UIKeys.FILM_REPLAY_ACTOR_TOOLTIP);
-        this.fp = new UIToggle(UIKeys.FILM_REPLAY_FP, (b) ->
+        this.fp =new UIToggle(UIKeys.FILM_REPLAY_FP, (b) ->
         {
             if (filmPanel.getData() != null)
             {
@@ -114,6 +112,8 @@ public class UIReplayPropertiesPanel extends UIElement
         this.relativeOffsetX = new UITrackpad((v) -> this.edit((replay) -> replay.relativeOffset.x.set(v)));
         this.relativeOffsetY = new UITrackpad((v) -> this.edit((replay) -> replay.relativeOffset.y.set(v)));
         this.relativeOffsetZ = new UITrackpad((v) -> this.edit((replay) -> replay.relativeOffset.z.set(v)));
+        this.renderLate = new UIToggle(UIKeys.FILM_REPLAY_RENDER_LATE, (b) -> this.edit((replay) -> replay.renderLate.set(b.getValue())));
+        this.renderLate.tooltip(UIKeys.FILM_REPLAY_RENDER_LATE_TOOLTIP);
         this.axesPreview = new UIToggle(UIKeys.FILM_REPLAY_AXES_PREVIEW, (b) -> this.edit((replay) -> replay.axesPreview.set(b.getValue())));
         this.pickAxesPreviewBone = new UIButton(UIKeys.FILM_REPLAY_PICK_AXES_PREVIEW, (b) ->
         {
@@ -135,7 +135,7 @@ public class UIReplayPropertiesPanel extends UIElement
         );
 
         this.other = new UISection(UIKeys.FILM_REPLAY_SECTION_OTHER);
-        this.other.fields.add(this.looping, this.actor, this.fp, this.relative, UI.row(this.relativeOffsetX, this.relativeOffsetY, this.relativeOffsetZ), this.axesPreview, this.pickAxesPreviewBone);
+        this.other.fields.add(this.looping, this.fp,this.relative, UI.row(this.relativeOffsetX, this.relativeOffsetY, this.relativeOffsetZ), this.renderLate, this.axesPreview, this.pickAxesPreviewBone);
 
         this.shadowSection.setExpanded(false);
         this.other.setExpanded(false);
@@ -335,12 +335,12 @@ public class UIReplayPropertiesPanel extends UIElement
 
         this.shadowFollow.setValue(replay.shadowFollow.get());
         this.looping.setValue(replay.looping.get());
-        this.actor.setValue(replay.actor.get());
         this.fp.setValue(replay.fp.get());
         this.relative.setValue(replay.relative.get());
         this.relativeOffsetX.setValue(replay.relativeOffset.get().x);
         this.relativeOffsetY.setValue(replay.relativeOffset.get().y);
         this.relativeOffsetZ.setValue(replay.relativeOffset.get().z);
+        this.renderLate.setValue(replay.renderLate.get());
         this.axesPreview.setValue(replay.axesPreview.get());
         this.properties.resize();
     }

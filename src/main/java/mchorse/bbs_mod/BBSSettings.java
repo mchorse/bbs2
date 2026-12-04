@@ -90,6 +90,7 @@ public class BBSSettings
 	public static ValueFloat scrollingSensitivity;
 	public static ValueFloat scrollingSensitivityHorizontal;
 	public static ValueBoolean scrollingSmoothness;
+	public static ValueFloat scrollingSmoothnessIntensity;
 	public static ValueBoolean scrollingDisableSmoothnessInEditors;
 
 	public static ValueBoolean multiskinMultiThreaded;
@@ -108,6 +109,7 @@ public class BBSSettings
 	public static ValueBoolean videoMuteAudioWhileRender;
 	public static ValueInt videoMotionBlur;
 	public static ValueInt videoHeldFrames;
+	public static ValueInt videoShutter;
 	public static ValueFloat videoDelay;
 	public static ValueBoolean videoOpenFolderAfterExport;
 	public static ValueBoolean videoPlaySoundAfterExport;
@@ -178,6 +180,14 @@ public class BBSSettings
 	public static int getDefaultDuration()
 	{
 		return duration == null ? 30 : duration.get();
+	}
+
+	/**
+	 * Shared strength of smooth scrolling and timeline zoom. Zero means immediate movement.
+	 */
+	public static float getScrollSmoothingIntensity()
+	{
+		return scrollingSmoothness.get() ? scrollingSmoothnessIntensity.get() : 0F;
 	}
 
 	public static float getFov()
@@ -303,6 +313,7 @@ public class BBSSettings
 		scrollingSensitivity = builder.getFloat("sensitivity", 1F, 0F, 10F);
 		scrollingSensitivityHorizontal = builder.getFloat("sensitivity_horizontal", 1F, 0F, 10F);
 		scrollingSmoothness = builder.getBoolean("smoothness", true);
+		scrollingSmoothnessIntensity = builder.getFloat("smoothness_intensity", 0.75F, 0F, 2F);
 		scrollingDisableSmoothnessInEditors = builder.getBoolean("disable_smoothness_in_editors", false);
 
 		builder.category("multiskin", Icons.USER);
@@ -323,6 +334,7 @@ public class BBSSettings
 		videoMuteAudioWhileRender = builder.getBoolean("mute_audio_while_render", false);
 		videoMotionBlur = builder.getInt("motion_blur", 0, 0, 6);
 		videoHeldFrames = builder.getInt("held_frames", 1, 1, 1000);
+		videoShutter = builder.getInt("shutter", 0, 0, 360);
 		videoDelay = builder.getFloat("delay", 0.5F, 0F, 30F);
 		videoOpenFolderAfterExport = builder.getBoolean("open_folder_after_export", false);
 		videoPlaySoundAfterExport = builder.getBoolean("play_sound_after_export", true);

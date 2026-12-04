@@ -49,6 +49,7 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UIContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIAddKeyframeUtils;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeElement;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes.ContextGroup;
@@ -255,6 +256,13 @@ public class UIReplaysEditor extends UIElement
         if (sheet.id.equals(LAYER_WEIGHT_SHEET))
         {
             return TimelineSection.LAYER;
+        }
+
+        TimelineSection claimed = TimelineSection.claim(sheet);
+
+        if (claimed != null)
+        {
+            return claimed;
         }
 
         String[] segments = sheet.id.split(FormUtils.PATH_SEPARATOR);
@@ -1468,7 +1476,7 @@ public class UIReplaysEditor extends UIElement
                         groupPath = path;
                     }
 
-                    group.add(sheet);
+                    this.addToGroup(group, sheet);
                 }
 
                 if (group != null)
@@ -1479,6 +1487,36 @@ public class UIReplaysEditor extends UIElement
 
             this.replaySheets = this.replaceSheets(previous, editor);
         }
+    }
+
+    /**
+     * Add a sheet to its section's group, or to its sub group nested there: consecutive
+     * sheets of the same sub group share one.
+     */
+    private void addToGroup(UIKeyframeGroup group, UIKeyframeSheet sheet)
+    {
+        UIKeyframeSheet.SubGroup subGroup = sheet.subGroup;
+
+        if (subGroup == null)
+        {
+            group.add(sheet);
+
+            return;
+        }
+
+        UIKeyframeElement last = group.children.isEmpty() ? null : group.children.get(group.children.size() - 1);
+        UIKeyframeGroup nested = last instanceof UIKeyframeGroup lastGroup && subGroup.id().equals(lastGroup.getId()) ? lastGroup : null;
+
+        if (nested == null)
+        {
+            nested = new UIKeyframeGroup(subGroup.title(), subGroup.color());
+            nested.collapsed = !subGroup.expanded();
+            nested.rememberAs(subGroup.id());
+
+            group.add(nested);
+        }
+
+        nested.add(sheet);
     }
 
     private UIKeyframeGroup createSectionGroup(TimelineSection section, String path)
@@ -1688,6 +1726,8 @@ public class UIReplaysEditor extends UIElement
 
     private void flushForm(List<UIKeyframeSheet> sheets, List<UIKeyframeSheet> formSheets, Form form)
     {
+        TimelineSection.decorate(form, formSheets);
+
         List<UIKeyframeSheet> orderedFormSheets = new ArrayList<>(formSheets);
         formSheets.clear();
 
@@ -2058,30 +2098,5 @@ public class UIReplaysEditor extends UIElement
         SWITCH,
         /** Leave the orbit camera untouched (used when restoring selection during undo/redo). */
         KEEP
-    }
-
-    public enum TimelineSection
-    {
-        LAYER("layer", UIKeys.FILM_REPLAYS_SECTION_LAYER, Colors.ACTIVE),
-        POSE("pose", UIKeys.FILM_REPLAYS_SECTION_POSE, Colors.RED),
-        FORM("form", UIKeys.FILM_REPLAYS_SECTION_FORM, Colors.CYAN),
-        POSITION_ROTATION("position_rotation", UIKeys.FILM_REPLAYS_SECTION_POSITION_ROTATION, Colors.BLUE),
-        STATES("states", UIKeys.FILM_REPLAYS_SECTION_STATES, Colors.YELLOW),
-        INPUT("input", UIKeys.FILM_REPLAYS_SECTION_INPUT, Colors.GREEN),
-        EQUIPMENT("equipment", UIKeys.FILM_REPLAYS_SECTION_EQUIPMENT, Colors.ORANGE),
-        DISPLAY("display", UIKeys.FILM_REPLAYS_SECTION_DISPLAY, Colors.WHITE & Colors.RGB),
-        IK("ik", UIKeys.FILM_REPLAYS_SECTION_IK, Colors.MAGENTA),
-        PHYSICS("physics", UIKeys.FILM_REPLAYS_SECTION_PHYSICS, Colors.PINK);
-
-        public final String id;
-        public final IKey label;
-        public final int color;
-
-        private TimelineSection(String id, IKey label, int color)
-        {
-            this.id = id;
-            this.label = label;
-            this.color = color;
-        }
     }
 }

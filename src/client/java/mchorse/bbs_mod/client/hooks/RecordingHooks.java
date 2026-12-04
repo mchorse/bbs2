@@ -25,7 +25,20 @@ public final class RecordingHooks
      */
     public static boolean updateTimer(Timer timer)
     {
+        if (BBSRendering.isHoldingExportFrame())
+        {
+            VanillaAccess.setLastSyncSysClock(timer, Minecraft.getSystemTime());
+            timer.elapsedTicks = 0;
+            timer.elapsedPartialTicks = 0F;
+            heldFrames = 0;
+            lastFrameTime = 0L;
+
+            return true;
+        }
+
         VideoRecorder recorder = BBSModClient.getVideoRecorder();
+
+        BBSRendering.canRecord = false;
 
         if (recorder == null || !recorder.isRecording())
         {
@@ -43,6 +56,7 @@ public final class RecordingHooks
         }
 
         long time = Minecraft.getSystemTime();
+        float share = BBSRendering.getHeldFrameShare(heldFrames);
 
         VanillaAccess.setLastSyncSysClock(timer, time);
         timer.elapsedTicks = 0;
@@ -57,11 +71,7 @@ public final class RecordingHooks
             }
 
             lastFrameTime = time;
-            timer.elapsedPartialTicks = 20F / BBSRendering.getVideoFrameRate();
-            timer.renderPartialTicks += timer.elapsedPartialTicks;
-            timer.elapsedTicks = (int) timer.renderPartialTicks;
-            timer.renderPartialTicks -= timer.elapsedTicks;
-            recorder.serverTicks += timer.elapsedTicks;
+            advance(timer, recorder, share);
 
             if (timer.elapsedTicks > 0)
             {
@@ -70,19 +80,38 @@ public final class RecordingHooks
 
             BBSRendering.canRender = true;
         }
+        else if (share > 0F)
+        {
+            advance(timer, recorder, share);
+        }
 
         heldFrames++;
 
         if (heldFrames >= Math.max(1, BBSSettings.videoHeldFrames.get()))
         {
             heldFrames = 0;
+            BBSRendering.canRecord = true;
         }
 
         return true;
     }
 
+    private static void advance(Timer timer, VideoRecorder recorder, float share)
+    {
+        timer.elapsedPartialTicks = 20F / BBSRendering.getVideoFrameRate() * share;
+        timer.renderPartialTicks += timer.elapsedPartialTicks;
+        timer.elapsedTicks = (int) timer.renderPartialTicks;
+        timer.renderPartialTicks -= timer.elapsedTicks;
+        recorder.serverTicks += timer.elapsedTicks;
+    }
+
     public static void tickServer(IntegratedServer server)
     {
+        if (BBSRendering.isHoldingExportFrame())
+        {
+            return;
+        }
+
         IServerTicker ticker = (IServerTicker) server;
         VideoRecorder recorder = BBSModClient.getVideoRecorder();
 

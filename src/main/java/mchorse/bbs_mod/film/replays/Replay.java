@@ -33,9 +33,16 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 public class Replay extends ValueGroup
 {
+    /**
+     * The replay's identity, which unlike its id (its index in the film) survives the
+     * replays being reordered or removed. Replays of films saved before it get a new
+     * one when the film is loaded, which sticks once the film is saved.
+     */
+    public final ValueString uuid = new ValueString("uuid", UUID.randomUUID().toString());
     public final ValueForm form = new ValueForm("form");
     public final ValueAnchor anchor = new ValueAnchor("anchor", new Anchor());
     public final ReplayProperties props = new ReplayProperties("props");
@@ -60,6 +67,7 @@ public class Replay extends ValueGroup
     public final ValueBoolean actor = new ValueBoolean("actor", false);
     public final ValueBoolean fp = new ValueBoolean("fp", false);
     public final ValueBoolean relative = new ValueBoolean("relative", false);
+    public final ValueBoolean renderLate = new ValueBoolean("render_late", false);
     public final ValuePoint relativeOffset = new ValuePoint("relativeOffset", new Point(0, 0, 0));
 
     public final ValueBoolean axesPreview = new ValueBoolean("axes_preview", false);
@@ -93,6 +101,9 @@ public class Replay extends ValueGroup
     {
         super(id);
 
+        this.uuid.invisible();
+
+        this.add(this.uuid);
         this.add(this.form);
         this.add(this.anchor);
         this.add(this.props);
@@ -117,6 +128,7 @@ public class Replay extends ValueGroup
         this.add(this.actor);
         this.add(this.fp);
         this.add(this.relative);
+        this.add(this.renderLate);
         this.add(this.relativeOffset);
 
         this.add(this.axesPreview);
@@ -224,6 +236,12 @@ public class Replay extends ValueGroup
         this.enabledStart.set(0);
         this.enabledEnd.set(0);
         this.cameraClips.set(uuids);
+    }
+
+    /** Give this replay an identity of its own, e.g. after it was copied from another replay */
+    public void regenerateUuid()
+    {
+        this.uuid.set(UUID.randomUUID().toString());
     }
 
     public String getName()

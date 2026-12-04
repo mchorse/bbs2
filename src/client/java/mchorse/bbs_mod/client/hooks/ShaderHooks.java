@@ -94,9 +94,16 @@ public final class ShaderHooks
 
     public static void recordingTime()
     {
-        if (BBSModClient.getVideoRecorder().isRecording())
+        if (BBSRendering.isHoldingExportFrame())
         {
-            float delta = heldFrames == 0 ? 1F / BBSRendering.getVideoFrameRate() : 0F;
+            heldFrames = 0;
+            OptifineUtils.set("frameTime", 0F);
+            OptifineUtils.set("diffSystemTime", 0L);
+            OptifineUtils.set("frameTimeCounter", time);
+        }
+        else if (BBSModClient.getVideoRecorder().isRecording())
+        {
+            float delta = BBSRendering.getHeldFrameShare(heldFrames) / BBSRendering.getVideoFrameRate();
 
             heldFrames = (heldFrames + 1) % Math.max(1, BBSSettings.videoHeldFrames.get());
             OptifineUtils.set("frameTime", delta);

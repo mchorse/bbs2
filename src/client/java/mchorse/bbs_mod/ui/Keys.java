@@ -39,6 +39,7 @@ public class Keys
     public static final KeyCombo CLIP_SELECT_TRACK = new KeyCombo("clip_select_track", UIKeys.CAMERA_EDITOR_KEYS_CLIPS_SELECT_TRACK, Input.KEY_A, Input.KEY_LEFT_CONTROL, Input.KEY_LEFT_SHIFT).categoryKey("camera");
     public static final KeyCombo CLIP_SELECT_TRACK_BEFORE = new KeyCombo("clip_select_track_before", UIKeys.CAMERA_EDITOR_KEYS_CLIPS_SELECT_TRACK_BEFORE, Input.KEY_COMMA, Input.KEY_LEFT_CONTROL, Input.KEY_LEFT_SHIFT).categoryKey("camera");
     public static final KeyCombo CLIP_SELECT_TRACK_AFTER = new KeyCombo("clip_select_track_after", UIKeys.CAMERA_EDITOR_KEYS_CLIPS_SELECT_TRACK_AFTER, Input.KEY_PERIOD, Input.KEY_LEFT_CONTROL, Input.KEY_LEFT_SHIFT).categoryKey("camera");
+    public static final KeyCombo CLIP_SCALE_TIME = new KeyCombo("clip_scale_time", UIKeys.KEYFRAMES_KEYS_SCALE_TIME, Input.KEY_V).categoryKey("camera");
     public static final KeyCombo CLIP_SHIFT = new KeyCombo("clip_shift", UIKeys.CAMERA_TIMELINE_CONTEXT_SHIFT, Input.KEY_S, Input.KEY_LEFT_SHIFT).categoryKey("camera");
     public static final KeyCombo CLIP_SELECT_AFTER = new KeyCombo("clip_select_after", UIKeys.CAMERA_EDITOR_KEYS_EDITOR_SELECT_AFTER, Input.KEY_PERIOD, Input.KEY_LEFT_CONTROL).categoryKey("camera");
     public static final KeyCombo CLIP_SELECT_BEFORE = new KeyCombo("clip_select_before", UIKeys.CAMERA_EDITOR_KEYS_EDITOR_SELECT_BEFORE, Input.KEY_COMMA, Input.KEY_LEFT_CONTROL).categoryKey("camera");

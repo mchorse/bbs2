@@ -150,7 +150,7 @@ public class Scroll
 
     private boolean isSmoothScrolling()
     {
-        return BBSSettings.scrollingSmoothness.get() && (this.smoothScrolling == null || this.smoothScrolling.getAsBoolean());
+        return BBSSettings.getScrollSmoothingIntensity() > 0F && (this.smoothScrolling == null || this.smoothScrolling.getAsBoolean());
     }
 
     private int getWheelScrollStep()
@@ -515,7 +515,7 @@ public class Scroll
 
             /* The higher the FPS, the smaller the lerp factor is,
              * the lower the FPS, the bigger the factor is */
-            this.scroll = Lerps.lerp(this.scroll, this.targetScroll, Math.min(1F, delta / 2.5F));
+            this.scroll = Lerps.lerp(this.scroll, this.targetScroll, Math.min(1F, delta / (2.5F * BBSSettings.getScrollSmoothingIntensity())));
         }
         else
         {

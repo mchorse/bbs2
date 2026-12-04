@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.forms;
 
+import mchorse.bbs_mod.BBSMod;
+import mchorse.bbs_mod.events.register.RegisterFormSectionsEvent;
 import mchorse.bbs_mod.forms.categories.FormCategory;
 import mchorse.bbs_mod.forms.sections.ExtraFormSection;
 import mchorse.bbs_mod.forms.sections.FormSection;
@@ -34,6 +36,8 @@ public class FormCategories implements IWatchDogListener
         this.sections.add(new ModelFormSection(this));
         this.sections.add(new ParticleFormSection(this));
         this.sections.add(new ExtraFormSection(this));
+
+        BBSMod.events.post(new RegisterFormSectionsEvent(this, this.sections));
 
         for (FormSection section : this.sections)
         {

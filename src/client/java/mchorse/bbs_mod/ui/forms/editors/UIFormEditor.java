@@ -1,10 +1,12 @@
 package mchorse.bbs_mod.ui.forms.editors;
 
 import mchorse.bbs_mod.BBSColors;
+import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.events.register.RegisterFormEditorsEvent;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.AnchorForm;
@@ -167,6 +169,8 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         register(StructureForm.class, UIStructureForm::new);
         register(FramebufferForm.class, UIFramebufferForm::new);
         register(VideoForm.class, UIVideoForm::new);
+
+        BBSMod.events.post(new RegisterFormEditorsEvent());
     }
 
     public static void register(Class clazz, Supplier<UIForm> supplier)
