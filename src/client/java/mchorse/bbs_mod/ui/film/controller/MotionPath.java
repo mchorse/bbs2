@@ -104,6 +104,20 @@ public class MotionPath
     private static StubEntity scratchEntity;
 
     /**
+     * Drop the cached bone paths and the scratch entity. They hold a replay's form (and
+     * through it the film) and the world, so they must not outlive a world.
+     */
+    public static void reset()
+    {
+        boneCacheSignature = null;
+        boneCacheKey = null;
+        boneCacheRevision = -1;
+        boneCache = null;
+        scratchForm = null;
+        scratchEntity = null;
+    }
+
+    /**
      * Draw the trajectory of {@code bonePath} on the replay's form (or of the replay itself
      * when {@code bonePath} is null or the bone can't be sampled), plus one path per
      * {@code trackedBones} entry.

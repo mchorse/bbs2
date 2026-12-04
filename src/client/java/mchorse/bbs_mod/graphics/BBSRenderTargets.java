@@ -29,6 +29,15 @@ public final class BBSRenderTargets implements AutoCloseable
         set(second, width, height, color, colorView, depth, depthView);
     }
 
+    /**
+     * Drop the attachments of a target that only borrowed them, so nothing that
+     * cleans up unreachable targets (other mods' finalizers) closes the owner's textures.
+     */
+    public static void detach(RenderTarget target)
+    {
+        set(target, 0, 0, null, null, null, null);
+    }
+
     private static void set(RenderTarget target, int width, int height, GpuTexture color, GpuTextureView colorView, GpuTexture depth, GpuTextureView depthView)
     {
         RenderTargetAccessor accessor = (RenderTargetAccessor) target;

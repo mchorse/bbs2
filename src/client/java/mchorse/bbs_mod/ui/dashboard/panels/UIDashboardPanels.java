@@ -79,6 +79,14 @@ public class UIDashboardPanels extends UIElement
         }
     }
 
+    public void delete()
+    {
+        for (UIDashboardPanel panel : this.panels)
+        {
+            panel.delete();
+        }
+    }
+
     public void setPanel(UIDashboardPanel panel)
     {
         UIDashboardPanel lastPanel = this.panel;

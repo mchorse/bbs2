@@ -92,6 +92,14 @@ public class UIDashboardPanel extends UIElement
     public void close()
     {}
 
+    /**
+     * The dashboard is being thrown away (world left). Release GPU/native resources and
+     * unregister from anything global, or the whole dashboard (and the world it references)
+     * stays reachable.
+     */
+    public void delete()
+    {}
+
     public void update()
     {}
 

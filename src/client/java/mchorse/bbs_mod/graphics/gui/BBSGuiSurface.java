@@ -81,6 +81,7 @@ public final class BBSGuiSurface
             depth--;
             RenderSystem.getModelViewStack().popMatrix();
             BBSRenderTargets.swap(main, target);
+            BBSRenderTargets.detach(target);
             window.width = width;
             window.height = height;
             window.guiScale = scale;

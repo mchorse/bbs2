@@ -135,6 +135,11 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
     private FilmQueueExporter queueExporter;
 
+    private final IValueListener refreshPreviewOnVideoResolution = (v, f) ->
+    {
+        if (this.isVisible()) this.applyPreviewSizeToBBS();
+    };
+
     /** Owns the shared dock layout, the camera/replay two-layout binding, presets and the lock button. */
     private FilmLayoutCoordinator layoutCoordinator;
     /** Plain container cell hosting the mode-appropriate clip timeline (camera/action). */
@@ -144,6 +149,11 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private boolean autoKey;
     /** Multi-edit mode (runtime, session-only, off by default): when on, keyframed edits fan their difference onto the selected keyframes. */
     private boolean multiEdit;
+
+    private static List<BaseValue> getPreviewSizeSettings()
+    {
+        return List.of(BBSSettings.videoWidth, BBSSettings.videoHeight, BBSSettings.editorPreviewSizeMode, BBSSettings.editorPreviewCustomWidth, BBSSettings.editorPreviewCustomHeight, BBSSettings.editorPreviewResolutionScale);
+    }
 
     /**
      * Initialize the camera editor with a camera profile.
@@ -313,16 +323,10 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.add(element);
         this.add(new UIUndoKeys(this, UIKeys.CAMERA_EDITOR_KEYS_EDITOR_TITLE).full(this));
 
-        IValueListener refreshPreviewOnVideoResolution = (v, f) ->
+        for (BaseValue setting : getPreviewSizeSettings())
         {
-            if (this.isVisible()) this.applyPreviewSizeToBBS();
-        };
-        BBSSettings.videoWidth.postCallback(refreshPreviewOnVideoResolution);
-        BBSSettings.videoHeight.postCallback(refreshPreviewOnVideoResolution);
-        BBSSettings.editorPreviewSizeMode.postCallback(refreshPreviewOnVideoResolution);
-        BBSSettings.editorPreviewCustomWidth.postCallback(refreshPreviewOnVideoResolution);
-        BBSSettings.editorPreviewCustomHeight.postCallback(refreshPreviewOnVideoResolution);
-        BBSSettings.editorPreviewResolutionScale.postCallback(refreshPreviewOnVideoResolution);
+            setting.postCallback(this.refreshPreviewOnVideoResolution);
+        }
 
         this.setupSplash(this.splash);
     }
@@ -865,6 +869,15 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.replayEditor.close();
 
         this.notifyServer(ActionState.STOP);
+    }
+
+    @Override
+    public void delete()
+    {
+        for (BaseValue setting : getPreviewSizeSettings())
+        {
+            setting.removePostCallback(this.refreshPreviewOnVideoResolution);
+        }
     }
 
     @Override

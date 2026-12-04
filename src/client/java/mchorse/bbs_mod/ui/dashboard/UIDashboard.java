@@ -347,6 +347,11 @@ public class UIDashboard extends UIBaseMenu
         return super.mouseClicked(mouseX, mouseY, mouseButton);
     }
 
+    public void delete()
+    {
+        this.panels.delete();
+    }
+
     @Override
     public void update()
     {

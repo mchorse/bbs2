@@ -640,4 +640,10 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
 
         super.render(context);
     }
+
+    @Override
+    public void delete()
+    {
+        this.renderer.delete();
+    }
 }

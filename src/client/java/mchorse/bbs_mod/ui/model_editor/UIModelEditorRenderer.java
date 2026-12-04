@@ -148,6 +148,11 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         return this.firstPerson.get() && this.firstPersonPov.get();
     }
 
+    public void delete()
+    {
+        this.pickingVAOs.delete();
+    }
+
     public void setModel(ModelInstance model)
     {
         if (this.model != model)

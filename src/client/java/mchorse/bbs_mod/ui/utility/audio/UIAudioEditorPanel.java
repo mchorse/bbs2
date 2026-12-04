@@ -75,6 +75,12 @@ public class UIAudioEditorPanel extends UIDashboardPanel implements IUIUndoProvi
         this.audioEditor.redo();
     }
 
+    @Override
+    public void delete()
+    {
+        this.audioEditor.delete();
+    }
+
     private void openAudio(Link link)
     {
         this.audioEditor.setup(link);

@@ -72,4 +72,11 @@ public class UITextureManagerPanel extends UIDashboardPanel
 
         this.add(this.picker);
     }
+
+    @Override
+    public void delete()
+    {
+        /* Removal unregisters the picker from the watch dog and disposes its painter */
+        this.picker.removeFromParent();
+    }
 }

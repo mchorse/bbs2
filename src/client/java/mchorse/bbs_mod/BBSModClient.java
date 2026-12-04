@@ -38,6 +38,7 @@ import mchorse.bbs_mod.film.Recorder;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.fonts.FontManager;
 import mchorse.bbs_mod.forms.FormCategories;
+import mchorse.bbs_mod.forms.FormThumbnails;
 import mchorse.bbs_mod.forms.categories.UserFormCategory;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.structure.StructureManager;
@@ -62,6 +63,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.UIDashboard;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
+import mchorse.bbs_mod.ui.film.controller.MotionPath;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.ui.model_blocks.UIModelBlockEditorMenu;
@@ -553,6 +555,11 @@ public class BBSModClient implements ClientModInitializer
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() ->
         {
+            if (dashboard != null)
+            {
+                dashboard.delete();
+            }
+
             dashboard = null;
             films = new Films();
             this.stopVideoRecording();
@@ -566,6 +573,8 @@ public class BBSModClient implements ClientModInitializer
             gunItemRenderer.clear();
             BBSWorldEnvironment.reset();
             videos.delete();
+            FormThumbnails.clear();
+            MotionPath.reset();
         }));
 
         ClientTickEvents.START_CLIENT_TICK.register((client) ->
