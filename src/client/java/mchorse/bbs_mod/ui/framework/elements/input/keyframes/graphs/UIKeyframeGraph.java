@@ -50,6 +50,18 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         this.yAxis = new Scale(this.keyframes.area, ScrollDirection.VERTICAL).inverse();
     }
 
+    @Override
+    public void updateZoom()
+    {
+        this.yAxis.updateZoom();
+    }
+
+    @Override
+    public void stopZoom()
+    {
+        this.yAxis.stopZoom();
+    }
+
     /* Graphing */
 
     public int toGraphY(double value)
@@ -401,28 +413,20 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
             float delta = (float) (context.mouseWheel * 1F);
             this.moveSelectedBy(delta, true);
         }
-        else
+        else if (context.mouseWheel != 0D)
         {
-            boolean x = Window.isShiftPressed();
-            boolean y = Window.isCtrlPressed();
-            boolean none = !x && !y;
+            boolean shift = Window.isShiftPressed();
+            boolean ctrl = Window.isCtrlPressed();
 
-            /* Scaling X */
-            if (x && !y || none)
+            /* Shift zooms only time, Ctrl zooms only values, both zoom the two axes faster */
+            if (!ctrl || shift)
             {
-                if (context.mouseWheel != 0D)
-                {
-                    this.keyframes.getXAxis().zoomAnchor(Scale.getAnchorX(context, this.keyframes.area), Math.copySign(this.keyframes.getXAxis().getZoomFactor(), context.mouseWheel));
-                }
+                this.keyframes.zoomTimeAt(context, context.mouseWheel);
             }
 
-            /* Scaling Y */
-            if (y && !x || none)
+            if (!shift || ctrl)
             {
-                if (context.mouseWheel != 0D)
-                {
-                    this.yAxis.zoomAnchor(Scale.getAnchorY(context, this.keyframes.area), Math.copySign(this.yAxis.getZoomFactor(), context.mouseWheel));
-                }
+                this.yAxis.animateZoom(Scale.getAnchorY(context, this.keyframes.area), context.mouseWheel, Scale.getWheelZoomSpeed());
             }
         }
     }
@@ -432,13 +436,17 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
     {
         if (this.keyframes.isNavigating())
         {
-            int mouseX = context.mouseX;
-            int mouseY = context.mouseY;
-            double offsetX = (mouseX - lastX) / this.keyframes.getXAxis().getZoom();
-            double offsetY = -(mouseY - lastY) / this.yAxis.getZoom();
+            this.keyframes.navigateTime(context.mouseX - lastX);
 
-            this.keyframes.getXAxis().setShift(this.keyframes.getXAxis().getShift() - offsetX);
-            this.yAxis.setShift(this.yAxis.getShift() - offsetY);
+            if (this.keyframes.isZoomNavigating())
+            {
+                /* Up zooms the values in, like right zooms the time in */
+                this.keyframes.zoomByDrag(this.yAxis, lastY - context.mouseY);
+            }
+            else
+            {
+                this.yAxis.setShift(this.yAxis.getShift() + (context.mouseY - lastY) / this.yAxis.getZoom());
+            }
         }
     }
 

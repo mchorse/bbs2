@@ -13,7 +13,7 @@ import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.client.BBSRendering;
-import mchorse.bbs_mod.ui.framework.UIScreen;
+import mchorse.bbs_mod.events.register.RegisterFilmPreviewOverlaysEvent;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.Films;
 import mchorse.bbs_mod.graphics.texture.Texture;
@@ -22,12 +22,13 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.ui.UISettingsOverlayPanel;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.film.controller.UIFilmController;
 import mchorse.bbs_mod.ui.film.controller.UIMotionPathContextMenu;
 import mchorse.bbs_mod.ui.film.controller.UIOnionSkinContextMenu;
-import mchorse.bbs_mod.ui.film.controller.UIFilmController;
 import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
@@ -223,12 +224,19 @@ public class UIFilmPreview extends UIElement
         {
             menu.action(Icons.CAMERA, UIKeys.FILM_SCREENSHOT, () ->
             {
+                if (BBSRendering.isHoldingExportFrame())
+                {
+                    return;
+                }
+
                 ScreenshotRecorder recorder = BBSModClient.getScreenshotRecorder();
                 File output = Window.isAltPressed() ? null : recorder.getScreenshotFile();
 
                 BBSRendering.setExporting(true);
                 UIFilmPanel.applyExportSizeToBBS();
-                BBSRendering.scheduleAfterNextExportFrame(() ->
+
+                /* Held like a video's frame, so accumulating shaders settle before it's taken */
+                BBSRendering.scheduleAfterHeldExportFrame(BBSSettings.videoHeldFrames.get(), () ->
                 {
                     Texture texture = BBSRendering.getTexture();
                     int w = BBSRendering.getVideoWidth();
@@ -291,6 +299,8 @@ public class UIFilmPreview extends UIElement
         }
 
         this.add(this.iconBar);
+
+        BBSMod.events.post(new RegisterFilmPreviewOverlaysEvent(this));
     }
 
     private void pickShaderPack()

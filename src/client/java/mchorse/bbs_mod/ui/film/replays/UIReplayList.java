@@ -1201,6 +1201,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
             Replay replay = film.replays.addReplay();
 
             BaseValue.edit(replay, (r) -> r.fromData(replayType));
+            replay.regenerateUuid();
             replay.category.set("");
             replay.retainCameraClips(film.camera);
 
@@ -1464,6 +1465,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
             Replay newReplay = film.replays.addReplay();
 
             newReplay.copy(replay);
+            newReplay.regenerateUuid();
 
             last = newReplay;
         }

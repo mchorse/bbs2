@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.ui.framework.elements.input.keyframes.editors;
 
+import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.cubic.ModelInstance;
+import mchorse.bbs_mod.events.register.RegisterKeyframeValueEditorsEvent;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
@@ -26,42 +28,71 @@ import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.shapes.UIShapeKeys;
 import mchorse.bbs_mod.utils.Direction;
+import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 import mchorse.bbs_mod.utils.pose.Transform;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
- * Registry of quick keyframe value editors, keyed by keyframe factory. Keyframe
- * editors open them on a double-click of a selected keyframe; factories without
- * a registered editor are not editable this way.
+ * Registry of quick keyframe value editors, keyed by keyframe factory, or by the
+ * sheets a predicate accepts (a particular property, registered by addons), which
+ * go first. Keyframe editors open them on a double-click of a selected keyframe;
+ * sheets without an editor are not editable this way.
  */
 public class KeyframeValueEditors
 {
     public static final Map<IKeyframeFactory, IKeyframeValueEditor> EDITORS = new HashMap<>();
+    public static final List<Pair<Predicate<UIKeyframeSheet>, IKeyframeValueEditor>> SHEET_EDITORS = new ArrayList<>();
 
     private static final int TRANSFORM_WIDTH = 200;
 
-    public static boolean has(IKeyframeFactory factory)
+    public static void register(IKeyframeFactory factory, IKeyframeValueEditor editor)
     {
-        return EDITORS.containsKey(factory);
+        EDITORS.put(factory, editor);
+    }
+
+    public static void register(Predicate<UIKeyframeSheet> sheets, IKeyframeValueEditor editor)
+    {
+        SHEET_EDITORS.add(new Pair<>(sheets, editor));
+    }
+
+    public static boolean has(UIKeyframeSheet sheet)
+    {
+        return get(sheet) != null;
     }
 
     public static void open(UIContext context, UIKeyframeSheet sheet, Object value, Consumer<Object> callback)
     {
-        IKeyframeValueEditor editor = EDITORS.get(sheet.channel.getFactory());
+        IKeyframeValueEditor editor = get(sheet);
 
         if (editor != null)
         {
             editor.open(context, sheet, value, callback);
         }
+    }
+
+    private static IKeyframeValueEditor get(UIKeyframeSheet sheet)
+    {
+        for (Pair<Predicate<UIKeyframeSheet>, IKeyframeValueEditor> pair : SHEET_EDITORS)
+        {
+            if (pair.a.test(sheet))
+            {
+                return pair.b;
+            }
+        }
+
+        return EDITORS.get(sheet.channel.getFactory());
     }
 
     private static IKeyframeValueEditor<Object> number(boolean integer)
@@ -206,5 +237,7 @@ public class KeyframeValueEditors
         EDITORS.put(KeyframeFactories.PARTICLE_SETTINGS, (IKeyframeValueEditor<ParticleSettings>) KeyframeValueEditors::openParticleSettings);
         EDITORS.put(KeyframeFactories.TRANSFORM, (IKeyframeValueEditor<Transform>) KeyframeValueEditors::openTransform);
         EDITORS.put(KeyframeFactories.POSE_TRANSFORM, (IKeyframeValueEditor<PoseTransform>) KeyframeValueEditors::openPoseTransform);
+
+        BBSMod.events.post(new RegisterKeyframeValueEditorsEvent());
     }
 }

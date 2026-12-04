@@ -62,7 +62,7 @@ INTERP_KEY_RE = re.compile(r"new (?:EasingInterp|BaseInterp)\(\s*\"([^\"]+)\"")
 # Enum constants may share a line: A("a"), B("b");
 ENUM_CONST_RE = re.compile(r"\b[A-Z][A-Z0-9_]*\(\s*\"([^\"]+)\"\s*\)")
 COLOR_FILTER_RE = re.compile(r"\b[A-Z][A-Z0-9_]*\(\s*\"([^\"]+)\"\s*,")
-FILTER_PARAMETER_RE = re.compile(r"new Parameter\(\s*\"([^\"]+)\"")
+FILTER_PARAMETER_RE = re.compile(r"(?:new Parameter|Parameter\.\w+)\(\s*\"([^\"]+)\"")
 HELP_REGISTER_RE = re.compile(
     r"register\(\s*\"([^\"]+)\"\s*,\s*(?:Icons\.|UIKeys\.)"
 )

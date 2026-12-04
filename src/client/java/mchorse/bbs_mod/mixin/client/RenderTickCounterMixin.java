@@ -31,14 +31,31 @@ public class RenderTickCounterMixin
     @Inject(method = "beginRenderTick", at = @At("HEAD"), cancellable = true)
     public void onBeginRenderTick(long timeMillis, boolean tick, CallbackInfoReturnable<Integer> info)
     {
+        if (BBSRendering.isHoldingExportFrame())
+        {
+            this.prevTimeMillis = timeMillis;
+            this.lastFrameDuration = 0;
+            this.heldFrames = 0;
+            this.lastFrameTime = 0;
+            info.setReturnValue(0);
+
+            return;
+        }
+
         VideoRecorder videoRecorder = BBSModClient.getVideoRecorder();
+
+        BBSRendering.canRecord = false;
 
         if (videoRecorder.isRecording())
         {
-            if (videoRecorder.getCounter() == 0)
+            /* The recording starts on the first frame's first render: its frames are taken
+             * once all of their held renders are done */
+            if (videoRecorder.getCounter() == 0 && this.heldFrames == 0)
             {
                 this.tickDelta = 0;
             }
+
+            float share = BBSRendering.getHeldFrameShare(this.heldFrames);
 
             if (this.heldFrames == 0)
             {
@@ -62,15 +79,7 @@ public class RenderTickCounterMixin
                     this.lastFrameTime = timeMillis;
                 }
 
-                this.lastFrameDuration = 20F / (float) BBSRendering.getVideoFrameRate();
-                this.prevTimeMillis = timeMillis;
-                this.tickDelta += this.lastFrameDuration;
-
-                int i = (int) this.tickDelta;
-
-                this.tickDelta -= (float) i;
-
-                videoRecorder.serverTicks += i;
+                int i = this.advance(videoRecorder, timeMillis, share);
 
                 /* Wait for the server to simulate and load the chunks for the ticks we just
                  * asked for before letting the client tick and render this frame, so terrain
@@ -86,9 +95,10 @@ public class RenderTickCounterMixin
             }
             else
             {
+                /* A held render of the same frame, which with a shutter moves a little on */
                 BBSRendering.canRender = false;
 
-                info.setReturnValue(0);
+                info.setReturnValue(share > 0F ? this.advance(videoRecorder, timeMillis, share) : 0);
             }
 
             this.heldFrames += 1;
@@ -96,6 +106,8 @@ public class RenderTickCounterMixin
             if (this.heldFrames >= BBSSettings.videoHeldFrames.get())
             {
                 this.heldFrames = 0;
+
+                BBSRendering.canRecord = true;
             }
         }
         else
@@ -103,5 +115,23 @@ public class RenderTickCounterMixin
             this.heldFrames = 0;
             this.lastFrameTime = 0;
         }
+    }
+
+    /**
+     * Move the recording's time on by the given part of a video frame, returning the ticks to run.
+     */
+    private int advance(VideoRecorder videoRecorder, long timeMillis, float share)
+    {
+        this.lastFrameDuration = 20F / (float) BBSRendering.getVideoFrameRate() * share;
+        this.prevTimeMillis = timeMillis;
+        this.tickDelta += this.lastFrameDuration;
+
+        int i = (int) this.tickDelta;
+
+        this.tickDelta -= (float) i;
+
+        videoRecorder.serverTicks += i;
+
+        return i;
     }
 }

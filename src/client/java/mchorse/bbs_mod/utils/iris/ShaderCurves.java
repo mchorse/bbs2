@@ -44,6 +44,36 @@ public class ShaderCurves
     public static void finishLoading()
     {}
 
+    /**
+     * Make an option's value the default of its uniform, the way a load of the pack with that
+     * value would, e.g. after it was set without a reload.
+     */
+    public static void setDefault(String name, String value)
+    {
+        ShaderVariable variable = variableMap.get(name);
+
+        if (variable == null || value == null)
+        {
+            return;
+        }
+
+        String text = value.trim();
+
+        if (text.equals("true") || text.equals("false"))
+        {
+            variable.defaultValue = text.equals("true") ? 1F : 0F;
+
+            return;
+        }
+
+        try
+        {
+            variable.defaultValue = Float.parseFloat(text);
+        }
+        catch (NumberFormatException e)
+        {}
+    }
+
     public static String processSource(String source)
     {
         source = ShaderSunRotation.processSource(source);

@@ -1,8 +1,10 @@
 package mchorse.bbs_mod.forms;
 
+import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.cubic.IBoneHierarchy;
 import mchorse.bbs_mod.cubic.ModelInstance;
+import mchorse.bbs_mod.events.register.RegisterFormRenderersEvent;
 import mchorse.bbs_mod.forms.forms.AnchorForm;
 import mchorse.bbs_mod.forms.forms.BillboardForm;
 import mchorse.bbs_mod.forms.forms.BlockForm;
@@ -25,6 +27,7 @@ import mchorse.bbs_mod.forms.renderers.ExtrudedFormRenderer;
 import mchorse.bbs_mod.forms.renderers.FormRenderer;
 import mchorse.bbs_mod.forms.renderers.FormRenderingContext;
 import mchorse.bbs_mod.forms.renderers.FramebufferFormRenderer;
+import mchorse.bbs_mod.forms.renderers.IFormRenderListener;
 import mchorse.bbs_mod.forms.renderers.ItemFormRenderer;
 import mchorse.bbs_mod.forms.renderers.LabelFormRenderer;
 import mchorse.bbs_mod.forms.renderers.MobFormRenderer;
@@ -38,6 +41,7 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.VertexConsumerProvider;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -52,6 +56,7 @@ public class FormUtilsClient
     private static CustomVertexConsumerProvider customVertexConsumerProvider;
     private static Stack<Form> currentForm = new Stack<>();
     private static Set<String> reportedErrors = new HashSet<>();
+    private static List<IFormRenderListener> renderListeners = new ArrayList<>();
 
     static
     {
@@ -69,6 +74,8 @@ public class FormUtilsClient
         register(StructureForm.class, StructureFormRenderer::new);
         register(FramebufferForm.class, FramebufferFormRenderer::new);
         register(VideoForm.class, VideoFormRenderer::new);
+
+        BBSMod.events.post(new RegisterFormRenderersEvent());
     }
 
     public static IBoneHierarchy getBoneHierarchy(Form form)
@@ -110,6 +117,11 @@ public class FormUtilsClient
     public static <T extends Form> void register(Class<T> clazz, IFormRendererFactory<T> function)
     {
         map.put(clazz, function);
+    }
+
+    public static void addRenderListener(IFormRenderListener listener)
+    {
+        renderListeners.add(listener);
     }
 
     public static Form getCurrentForm()
@@ -174,6 +186,11 @@ public class FormUtilsClient
         {
             currentForm.push(form);
 
+            for (IFormRenderListener listener : renderListeners)
+            {
+                listener.beforeRender(form, context);
+            }
+
             try
             {
                 renderer.render(context);
@@ -186,6 +203,11 @@ public class FormUtilsClient
                     System.err.println("Failed to render form " + form.getFormId() + ":");
                     e.printStackTrace();
                 }
+            }
+
+            for (int i = renderListeners.size() - 1; i >= 0; i--)
+            {
+                renderListeners.get(i).afterRender(form, context);
             }
 
             currentForm.pop();

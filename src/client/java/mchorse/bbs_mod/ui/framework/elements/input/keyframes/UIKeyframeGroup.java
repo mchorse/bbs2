@@ -32,6 +32,11 @@ public class UIKeyframeGroup extends UIKeyframeElement
         return this;
     }
 
+    public String getId()
+    {
+        return this.id;
+    }
+
     public void toggle()
     {
         this.setCollapsed(!this.collapsed);

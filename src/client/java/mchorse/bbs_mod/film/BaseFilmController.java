@@ -85,9 +85,11 @@ import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 public abstract class BaseFilmController
 {
@@ -96,6 +98,7 @@ public abstract class BaseFilmController
     private static final Matrix4f IDENTITY = new Matrix4f();
     private static final Vector3f TEMP_VECTOR = new Vector3f();
     private static final double MAX_SPRINT_STEP = 1D;
+    private static final List<Consumer<WorldRenderContext>> LATE_RENDERS = new ArrayList<>();
 
     public final Film film;
 
@@ -105,6 +108,42 @@ public abstract class BaseFilmController
     public int exception = -1;
 
     /* Rendering helpers */
+
+    /**
+     * Render the replays that {@link #render(WorldRenderContext)} deferred because they render
+     * above clouds and liquids. Must run after the world's translucent, cloud and weather passes.
+     */
+    public static void renderLate(WorldRenderContext context)
+    {
+        if (LATE_RENDERS.isEmpty())
+        {
+            return;
+        }
+
+        RenderSystem.enableDepthTest();
+        FrameMatrixCache.begin();
+
+        try
+        {
+            for (Consumer<WorldRenderContext> render : LATE_RENDERS)
+            {
+                render.accept(context);
+            }
+        }
+        finally
+        {
+            FrameMatrixCache.end();
+            LATE_RENDERS.clear();
+        }
+
+        /* Vanilla already flushed the shared entity buffers before the translucent pass */
+        if (context.consumers() instanceof VertexConsumerProvider.Immediate immediate)
+        {
+            immediate.draw();
+        }
+
+        RenderSystem.disableDepthTest();
+    }
 
     public static Anchor getAnchor(IEntity entity)
     {
@@ -1314,6 +1353,9 @@ public abstract class BaseFilmController
 
         FrameMatrixCache.begin();
 
+        /* The Iris shadow pass has no late pass, so late replays still cast shadows */
+        boolean deferLate = !BBSRendering.isIrisShadowPass();
+
         try
         {
             for (Map.Entry<Integer, IEntity> entry : this.entities.entrySet())
@@ -1327,7 +1369,14 @@ public abstract class BaseFilmController
                     continue;
                 }
 
-                this.renderEntity(context, replay, entity);
+                if (deferLate && replay.renderLate.get())
+                {
+                    LATE_RENDERS.add((late) -> this.renderEntity(late, replay, entity));
+                }
+                else
+                {
+                    this.renderEntity(context, replay, entity);
+                }
             }
         }
         finally
