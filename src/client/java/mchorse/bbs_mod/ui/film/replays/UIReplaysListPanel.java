@@ -29,6 +29,7 @@ public class UIReplaysListPanel extends UIElement
     public UIToggle enabled;
     public UITextbox label;
     public UITextbox nameTag;
+    public UIToggle actor;
 
     private final UIFilmPanel filmPanel;
     private Replay replay;
@@ -65,9 +66,11 @@ public class UIReplaysListPanel extends UIElement
         this.nameTag.textbox.setPlaceholder(UIKeys.FILM_REPLAY_NAME_TAG);
         this.nameTag.bind(new ReplayPropertyBinding<>(panel, () -> this.replay, this::edit, (replay) -> replay.nameTag, Function.identity(), Function.identity()));
         UIFieldBinding.replayDecorate(this.nameTag, panel, () -> this.replay == null ? null : this.replay.nameTag);
+        this.actor = new UIToggle(UIKeys.FILM_REPLAY_ACTOR, (b) -> this.edit((replay) -> replay.actor.set(b.getValue())));
+        this.actor.tooltip(UIKeys.FILM_REPLAY_ACTOR_TOOLTIP);
 
         this.options = new UISection(UIKeys.FILM_REPLAYS_SECTION_OPTIONS);
-        this.options.fields.add(this.pickEdit, this.enabled, this.label, this.nameTag);
+        this.options.fields.add(this.pickEdit, this.enabled, this.label, this.nameTag, this.actor);
         this.options.rememberAs("replay_list_options");
 
         UIElement padded = new UIElement();
@@ -105,6 +108,7 @@ public class UIReplaysListPanel extends UIElement
             this.pickEdit.setForm(replay.form.get());
             this.enabled.setValue(replay.enabled.get());
             this.label.setText(replay.label.get());
+            this.actor.setValue(replay.actor.get());
         }
 
         this.content.resize();
