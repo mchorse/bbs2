@@ -21,6 +21,20 @@ public class Replays extends ValueList<Replay>
         return replay;
     }
 
+    /** The replay with the given {@link Replay#uuid}, or null */
+    public Replay getByUuid(String uuid)
+    {
+        for (Replay replay : this.list)
+        {
+            if (replay.uuid.get().equals(uuid))
+            {
+                return replay;
+            }
+        }
+
+        return null;
+    }
+
     public void remove(Replay replay)
     {
         int index = CollectionUtils.getIndex(this.list, replay);

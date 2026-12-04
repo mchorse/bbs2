@@ -25,16 +25,26 @@ public class SystemTimeUniformsTimerMixin
     @Inject(method = "beginFrame", at = @At("HEAD"), cancellable = true, remap = false)
     public void onBeginFrame(CallbackInfo info)
     {
+        if (BBSRendering.isHoldingExportFrame())
+        {
+            this.heldFrames = 0;
+            info.cancel();
+
+            return;
+        }
+
         VideoRecorder videoRecorder = BBSModClient.getVideoRecorder();
 
         if (videoRecorder.isRecording())
         {
             float videoFrameRate = BBSRendering.getVideoFrameRate();
+            float share = BBSRendering.getHeldFrameShare(this.heldFrames);
 
-            if (this.heldFrames == 0)
+            /* The shader clock keeps step with the world's, held renders included (see the shutter) */
+            if (share > 0F)
             {
-                this.lastFrameTime = 20F / videoFrameRate;
-                this.frameTimeCounter += 1F / videoFrameRate;
+                this.lastFrameTime = 20F / videoFrameRate * share;
+                this.frameTimeCounter += share / videoFrameRate;
             }
 
             this.heldFrames += 1;

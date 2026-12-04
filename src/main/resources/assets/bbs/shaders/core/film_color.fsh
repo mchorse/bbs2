@@ -65,6 +65,16 @@ vec3 colorRamp(vec2 uv)
     return toSRGB(mix(toLinear(first), toLinear(second), factor));
 }
 
+/* Size 1 is the ellipse that touches the frame edges. The falloff runs outward from it */
+vec3 vignette(vec3 color, vec2 uv)
+{
+    float radius = length(uv * 2.0 - 1.0);
+    float factor = smoothstep(0.0, 1.0, (radius - Parameters[0]) / max(Parameters[1], 0.0001));
+    vec3 tint = vec3(Parameters[2], Parameters[3], Parameters[4]);
+
+    return toSRGB(mix(toLinear(color), toLinear(tint), factor));
+}
+
 vec3 shiftHue(vec3 color, float degrees)
 {
     float high = max(color.r, max(color.g, color.b));
@@ -180,6 +190,17 @@ vec4 chromaticAberration(vec2 uv)
     return vec4(color / total, texture(Sampler0, uv).a);
 }
 
+vec4 pixelize(vec2 uv)
+{
+    ivec2 size = textureSize(Sampler0, 0);
+    vec2 center = vec2(size / 2);
+    float scale = max(mix(1.0, Parameters[0], Strength), 1.0);
+    vec2 block = floor((uv * vec2(size) - center) / scale);
+    ivec2 texel = ivec2(floor((block + 0.5) * scale + center));
+
+    return texelFetch(Sampler0, clamp(texel, ivec2(0), size - 1), 0);
+}
+
 void main()
 {
     if (FilterType == 6)
@@ -191,6 +212,12 @@ void main()
     else if (FilterType == 7)
     {
         fragColor = chromaticAberration(texCoord);
+
+        return;
+    }
+    else if (FilterType == 11)
+    {
+        fragColor = pixelize(texCoord);
 
         return;
     }
@@ -258,6 +285,10 @@ void main()
     else if (FilterType == 8)
     {
         color = colorize(color, colorRamp(texCoord));
+    }
+    else if (FilterType == 10)
+    {
+        color = vignette(color, texCoord);
     }
 
     vec3 result = mix(source.rgb, color, Strength);

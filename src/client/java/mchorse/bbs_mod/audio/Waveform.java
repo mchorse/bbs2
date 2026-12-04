@@ -249,24 +249,23 @@ public class Waveform
         this.average = new float[this.w];
         this.maximum = new float[this.w];
 
-        int region = data.getScanRegion(pixelsPerSecond);
+        int frame = data.numChannels * data.getBytesPerSample();
+        int step = 2 * data.numChannels;
 
         for (int i = 0; i < this.w; i ++)
         {
-            int offset = i * region;
+            /* Bounds come from the column's time, not from a fixed per-column sample count:
+             * truncating sampleRate / pixelsPerSecond (e.g. 44100 / 1000) made peaks drift */
+            long start = (long) i * data.sampleRate / pixelsPerSecond * frame;
+            long end = Math.min((long) (i + 1) * data.sampleRate / pixelsPerSecond * frame, data.data.length);
             int count = 0;
             float average = 0;
             float maximum = 0;
 
-            for (int j = 0; j < region; j += 2 * data.numChannels)
+            for (int j = (int) start; j + 1 < end; j += step)
             {
-                if (offset + j + 1 >= data.data.length)
-                {
-                    break;
-                }
-
-                byte a = data.data[offset + j];
-                byte b = data.data[offset + j + 1];
+                byte a = data.data[j];
+                byte b = data.data[j + 1];
                 float sample = a + (b << 8);
 
                 maximum = Math.max(maximum, Math.abs(sample));
@@ -274,7 +273,7 @@ public class Waveform
                 count++;
             }
 
-            average /= count;
+            average = count > 0 ? average / count : 0F;
             average /= 0xffff / 2;
             maximum /= 0xffff / 2;
 

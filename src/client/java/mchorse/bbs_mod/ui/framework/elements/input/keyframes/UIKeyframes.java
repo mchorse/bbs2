@@ -94,6 +94,7 @@ public class UIKeyframes extends UIElement
 
     private boolean selecting;
     private boolean navigating;
+    private boolean zoomNavigating;
     private int dragging = -1;
     private Pair<Keyframe, KeyframeType> draggingData;
     private boolean scaling;
@@ -484,7 +485,7 @@ public class UIKeyframes extends UIElement
     {
         UIKeyframeSheet sheet = this.currentGraph.getSheet(keyframe);
 
-        if (sheet == null || !KeyframeValueEditors.has(sheet.channel.getFactory()))
+        if (sheet == null || !KeyframeValueEditors.has(sheet))
         {
             return;
         }
@@ -1596,6 +1597,45 @@ public class UIKeyframes extends UIElement
         return this.navigating;
     }
 
+    /**
+     * Ctrl was held at the middle press: the drag zooms around the press point instead of panning.
+     */
+    public boolean isZoomNavigating()
+    {
+        return this.navigating && this.zoomNavigating;
+    }
+
+    /**
+     * Follow a middle drag along the time axis: pan with the cursor, or zoom with Ctrl (right zooms in).
+     */
+    public void navigateTime(int dx)
+    {
+        if (this.zoomNavigating)
+        {
+            this.zoomByDrag(this.xAxis, dx);
+        }
+        else
+        {
+            this.xAxis.setShift(this.xAxis.getShift() - dx / this.xAxis.getZoom());
+        }
+    }
+
+    /**
+     * Zoom an axis by a drag of the given pixels, around the point where the middle press began.
+     */
+    public void zoomByDrag(Scale scale, double pixels)
+    {
+        scale.zoomByDrag(scale.direction == ScrollDirection.HORIZONTAL ? this.originalX : this.originalY, pixels);
+    }
+
+    /**
+     * Zoom the time axis smoothly one wheel step, around the cursor.
+     */
+    public void zoomTimeAt(UIContext context, double wheel)
+    {
+        this.xAxis.animateZoom(Scale.getAnchorX(context, this.xAxis.area), wheel, Scale.getWheelZoomSpeed());
+    }
+
     public boolean isDraggingKeyframes()
     {
         return this.dragging == 1 && this.draggingData != null;
@@ -1701,40 +1741,43 @@ public class UIKeyframes extends UIElement
 
     public void resetViewX()
     {
-        int c = 0;
-        int min = Integer.MAX_VALUE;
-        int max = Integer.MIN_VALUE;
+        this.fitTime(this.currentGraph.getSheets(), false, this.graphArea.w, 30);
+    }
 
-        /* Find minimum and maximum */
-        for (UIKeyframeSheet property : this.currentGraph.getSheets())
+    /**
+     * Fit the time axis to the keyframes (or only the selected keyframes) of the given sheets.
+     * Keyframes of all tracks count together, so a track with one keyframe still fits. One
+     * moment gets 10 ticks on each side. No keyframes at all show the whole duration.
+     */
+    public void fitTime(List<UIKeyframeSheet> sheets, boolean selected, int width, int padding)
+    {
+        double min = Double.POSITIVE_INFINITY;
+        double max = Double.NEGATIVE_INFINITY;
+
+        for (UIKeyframeSheet sheet : sheets)
         {
-            List keyframes = property.channel.getKeyframes();
+            List<Keyframe> keys = selected ? sheet.selection.getSelected() : sheet.channel.getKeyframes();
 
-            for (Object object : keyframes)
+            for (Keyframe key : keys)
             {
-                Keyframe frame = (Keyframe) object;
-
-                min = Integer.min((int) frame.getTick(), min);
-                max = Integer.max((int) frame.getTick(), max);
+                min = Math.min(min, key.getTick());
+                max = Math.max(max, key.getTick());
             }
-
-            c = Math.max(c, keyframes.size());
         }
 
-        if (c <= 1)
+        if (!Double.isFinite(min))
         {
             min = 0;
-            max = this.getDuration();
+            max = Math.max(20, this.getDuration());
         }
 
-        if (Math.abs(max - min) > 0.01F)
+        if (max - min < 0.01D)
         {
-            this.xAxis.viewOffset(min, max, this.graphArea.w, 30);
+            min -= 10;
+            max += 10;
         }
-        else
-        {
-            this.xAxis.set(0, 2);
-        }
+
+        this.xAxis.viewOffset(min, max, width, padding);
     }
 
     public Area getGrabbingArea(UIContext context)
@@ -1787,6 +1830,12 @@ public class UIKeyframes extends UIElement
     @Override
     protected boolean subMouseClicked(UIContext context)
     {
+        if (this.area.isInside(context))
+        {
+            /* A click must hit what is displayed, not a view that is still zooming */
+            this.stopZoom();
+        }
+
         if (!this.scaling && !this.stacking && this.motionShiftHandles.mouseClicked(context))
         {
             return true;
@@ -1848,6 +1897,7 @@ public class UIKeyframes extends UIElement
             else if (context.mouseButton == 2)
             {
                 this.navigating = true;
+                this.zoomNavigating = Window.isCtrlPressed();
             }
 
             return context.mouseButton != 1;
@@ -2108,6 +2158,7 @@ public class UIKeyframes extends UIElement
         }
 
         this.navigating = false;
+        this.zoomNavigating = false;
         this.selecting = false;
         this.dragging = -1;
 
@@ -2177,6 +2228,16 @@ public class UIKeyframes extends UIElement
     @Override
     public void render(UIContext context)
     {
+        if (this.dragging != -1 || this.selecting || this.navigating || this.scaling || this.stacking || this.motionShiftHandles.isDragging())
+        {
+            this.stopZoom();
+        }
+        else
+        {
+            this.xAxis.updateZoom();
+            this.currentGraph.updateZoom();
+        }
+
         super.render(context);
 
         this.handleMouse(context);
@@ -2466,6 +2527,12 @@ public class UIKeyframes extends UIElement
 
     protected void moveNoKeyframes(UIContext context)
     {}
+
+    private void stopZoom()
+    {
+        this.xAxis.stopZoom();
+        this.currentGraph.stopZoom();
+    }
 
     /**
      * Playhead tick under the mouse. With Shift, it snaps to keyframes, the duration
